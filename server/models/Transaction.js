@@ -19,6 +19,13 @@ const transactionSchema = new mongoose.Schema({
   mood: { type: String, default: "" },
   hasReceipt: { type: Boolean, default: false },
   receipt: { type: String, select: false }, // the photo itself. Only loaded when asked for.
+  receiptConversion: {
+    sourceAmount: { type: Number, min: 0.01 },
+    sourceCurrency: { type: String, match: /^[A-Z]{3}$/ },
+    targetCurrency: { type: String, match: /^[A-Z]{3}$/ },
+    rate: { type: Number, min: 0.0000001 },
+    rateDate: Date,
+  },
   date: { type: Date, default: Date.now },
   account: { type: mongoose.Schema.Types.ObjectId, ref: "Account", default: null },
   toAccount: { type: mongoose.Schema.Types.ObjectId, ref: "Account", default: null },

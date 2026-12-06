@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { categoryLink, periodLink } from "../utils/ranges";
 import TrendChart from "../components/TrendChart";
+import SpendingPieChart from "../components/SpendingPieChart";
 import Skeleton from "../components/Skeleton";
 import { TableCard, ErrorBar } from "../components/ui";
 import { usePrefs } from "../context/PreferencesContext";
@@ -19,7 +20,6 @@ const METRICS = {
   income: { name: "Income", color: "#15803d", text: "text-green-600" },
   savings: { name: "Savings", color: "#255ca3", text: "text-slate-900" },
 };
-
 const csvCell = (value) => `"${String(value ?? "").replace(/"/g, "\"\"")}"`;
 
 export default function Reports() {
@@ -41,6 +41,8 @@ export default function Reports() {
 
   const months = data ? [...data.monthly].reverse() : [];
   const rows = months.slice(0, monthlyBreakdownRange);
+  const currentMonthKey = data?.monthly?.[data.monthly.length - 1]?.key;
+  const spendingCategories = data?.currentMonthCategories || [];
   const exportReport = () => {
     if (!data) return;
     const lines = [
@@ -110,11 +112,24 @@ export default function Reports() {
             ))}
           </div>
 
-          <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
-            <h3 className="text-lg font-semibold">{METRICS[metric].name} over time</h3>
-            <p className="mb-2 text-xs text-slate-500">{RANGE[period]} </p>
-            <TrendChart kind="bar" data={data.series} onSelect={(p) => navigate(periodLink(p.key, metric))}
-              series={[{ key: metric, name: METRICS[metric].name, color: METRICS[metric].color }]} />
+          <div className="mt-6 grid items-stretch gap-4 xl:grid-cols-2">
+            <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-5">
+              <h3 className="text-lg font-semibold">{METRICS[metric].name} over time</h3>
+              <p className="mb-2 text-xs text-slate-500">{RANGE[period]}</p>
+              <TrendChart kind="bar" data={data.series} onSelect={(p) => navigate(periodLink(p.key, metric))}
+                series={[{ key: metric, name: METRICS[metric].name, color: METRICS[metric].color }]} />
+            </section>
+
+            <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-5">
+              <h3 className="text-lg font-semibold">Spending by category</h3>
+              <p className="mb-2 text-xs text-slate-500">
+                This month · {currentMonthKey ? monthLabel(currentMonthKey) : ""}
+              </p>
+              <SpendingPieChart
+                categories={spendingCategories}
+                label={`Spending by category for ${currentMonthKey ? monthLabel(currentMonthKey) : "this month"}`}
+              />
+            </section>
           </div>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">

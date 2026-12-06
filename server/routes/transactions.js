@@ -64,6 +64,42 @@ async function buildPayload(body, userId) {
     toAccount: toId,
   };
 
+  data.receiptConversion = null;
+  if (body.receiptConversion != null) {
+    const { sourceAmount, sourceCurrency, targetCurrency, rate, rateDate } = body.receiptConversion;
+    const originalAmount = Number(sourceAmount);
+    const conversionRate = Number(rate);
+    const convertedAt = new Date(rateDate);
+    if (
+      type !== "expense" ||
+      !Number.isFinite(originalAmount) || originalAmount <= 0 ||
+      !Number.isFinite(conversionRate) || conversionRate <= 0 ||
+      !/^[A-Z]{3}$/.test(sourceCurrency || "") ||
+      !/^[A-Z]{3}$/.test(targetCurrency || "") ||
+      Number.isNaN(convertedAt.getTime())
+    ) return { error: "The receipt currency conversion is invalid. Scan the receipt again." };
+    let expectedAmount;
+    try {
+      new Intl.NumberFormat("en", { style: "currency", currency: sourceCurrency });
+      const digits = new Intl.NumberFormat("en", { style: "currency", currency: targetCurrency })
+        .resolvedOptions().maximumFractionDigits;
+      const factor = 10 ** digits;
+      expectedAmount = Math.round((originalAmount * conversionRate + Number.EPSILON) * factor) / factor;
+    } catch {
+      return { error: "The receipt currency conversion is invalid. Scan the receipt again." };
+    }
+    if (Math.abs(data.amount - expectedAmount) > 0.01) {
+      return { error: "The receipt currency conversion is invalid. Scan the receipt again." };
+    }
+    data.receiptConversion = {
+      sourceAmount: r2(originalAmount),
+      sourceCurrency,
+      targetCurrency,
+      rate: conversionRate,
+      rateDate: convertedAt,
+    };
+  }
+
   if (type !== "transfer" && Array.isArray(body.splits) && body.splits.length) {
     const splits = body.splits.map((part) => ({
       category: String(part.category || "").trim().slice(0, 60),

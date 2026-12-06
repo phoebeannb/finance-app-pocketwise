@@ -71,10 +71,14 @@ async function run(userId, period) {
   const series = buckets.map((b) => ({ key: b.key, label: b.label, income: 0, expenses: 0, savings: 0 }));
   const index = Object.fromEntries(series.map((s, i) => [s.key, i]));
   const cats = {};
+  const currentMonthCats = {};
+  const today = startOfToday();
+  const currentMonthKey = `${today.getUTCFullYear()}-${pad(today.getUTCMonth() + 1)}`;
 
   for (const t of txs) {
     const i = index[keyFor(period, t.date)];
     if (i === undefined) continue;
+    const isCurrentMonth = keyFor("monthly", t.date) === currentMonthKey;
     if (t.type === "income") {
       series[i].income += t.amount;
     } else if (t.type === "expense") {
@@ -83,10 +87,12 @@ async function run(userId, period) {
       for (const part of parts) {
         const c = part.category?.trim() || "Uncategorized";
         cats[c] = (cats[c] || 0) + part.amount;
+        if (isCurrentMonth) currentMonthCats[c] = (currentMonthCats[c] || 0) + part.amount;
       }
     } else {
       series[i].expenses += t.fee;
       cats["Transfer Fees"] = (cats["Transfer Fees"] || 0) + t.fee;
+      if (isCurrentMonth) currentMonthCats["Transfer Fees"] = (currentMonthCats["Transfer Fees"] || 0) + t.fee;
     }
   }
 
@@ -96,15 +102,21 @@ async function run(userId, period) {
     s.savings = r2(s.income - s.expenses);
   }
 
-    const entries = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  const toCategories = (categoryTotals) => {
+    const entries = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
     const pcts = largestRemainder(entries.map(([, total]) => total));
-    const categories = entries.map(([category, total], i) => ({
-    category,
-        total: r2(total),
-        percent: pcts[i],
-  }));
+    return entries.map(([category, total], i) => ({
+      category,
+      total: r2(total),
+      percent: pcts[i],
+    }));
+  };
 
-  return { series, categories };
+  return {
+    series,
+    categories: toCategories(cats),
+    currentMonthCategories: toCategories(currentMonthCats),
+  };
 }
 
 router.get("/", async (req, res) => {
@@ -123,6 +135,7 @@ router.get("/", async (req, res) => {
     series: main.series,
     totals: { income, expenses, savings: r2(income - expenses) },
     categories: main.categories,
+    currentMonthCategories: monthly.currentMonthCategories,
     monthly: monthly.series,
   });
 });

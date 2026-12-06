@@ -224,17 +224,6 @@ export default function Accounts() {
             value={form.balance} onChange={handleChange} className={field} />
           <label htmlFor="acc-notes" className="sr-only">Notes (optional)</label>
           <input id="acc-notes" name="notes" aria-label="Notes" placeholder="Notes (optional)" value={form.notes} onChange={handleChange} className={field} />
-          <fieldset>
-            <legend className="mb-1 text-sm font-medium text-slate-700">Account color</legend>
-            <div className="flex flex-wrap gap-2">
-              {COLORS.map(([key, label, tone]) => (
-                <button key={key} type="button" aria-label={label} aria-pressed={form.color === key}
-                  onClick={() => setForm({ ...form, color: key })}
-                  className={`h-8 w-8 rounded-full ${tone.split(" ")[0]} ring-offset-2 ${form.color === key ? "ring-2 ring-indigo-600" : ""}`} />
-              ))}
-            </div>
-          </fieldset>
-
           <button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
             {saving ? "Saving..." : editing ? "Save changes" : "Create account"}
           </button>

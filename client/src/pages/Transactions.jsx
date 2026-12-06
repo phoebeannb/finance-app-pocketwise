@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import api from "../api/axios";
 import { useQuickAdd } from "../context/QuickAddContext";
-import { formatMoney } from "../utils/format";
+import { formatMoney, formatMoneyIn } from "../utils/format";
 import { fmtDate, fmtTime, relativeDay } from "../utils/datetime";
 import { isSavings, txTitle } from "../utils/txDisplay";
 import { txAccount, txNote, hasNote, txSign, txColor } from "../utils/txTable";
@@ -437,6 +437,13 @@ export default function Transactions() {
                       </div>
                       {txNote(t) && <div className={`truncate text-sm ${hasNote(t) ? "text-slate-700" : "italic text-slate-600"}`} title={txNote(t)}>{txNote(t)}</div>}
                       {meta && <div className="text-xs text-slate-600">{meta}</div>}
+                      {t.receiptConversion && (
+                        <div className="text-xs text-slate-500">
+                          Receipt: {formatMoneyIn(t.receiptConversion.sourceCurrency, t.receiptConversion.sourceAmount)}
+                          {t.receiptConversion.sourceCurrency !== t.receiptConversion.targetCurrency &&
+                            ` · Rate: 1 ${t.receiptConversion.sourceCurrency} = ${formatMoneyIn(t.receiptConversion.targetCurrency, t.receiptConversion.rate)}`}
+                        </div>
+                      )}
                       {t.notes && <div className="mt-0.5 truncate text-xs text-slate-600" title={t.notes}>{t.notes}</div>}
                     </div>
                     <div className={`ml-auto shrink-0 text-right text-base font-semibold tabular-nums sm:text-lg ${txColor(t)}`}>{txSign(t)}{formatMoney(t.amount)}</div>
