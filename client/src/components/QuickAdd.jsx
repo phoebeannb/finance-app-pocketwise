@@ -7,7 +7,6 @@ import { nowLocalInput, toStored } from "../utils/datetime";
 import { toast } from "../utils/toast";
 import Modal from "./Modal";
 import ReceiptField from "./ReceiptField";
-import MoodPrompt from "./MoodPrompt";
 import TransactionConfirmation from "./TransactionConfirmation";
 import CategoryModal from "./CategoryModal";
 import { categoryVisual } from "./CategoryLabel";
@@ -29,7 +28,6 @@ export default function QuickAdd({ open, initial, onClose, onSaved, onMore }) {
   const [toAccount, setToAccount] = useState("");
   const [hasFee, setHasFee] = useState(false);
   const [fee, setFee] = useState("");
-  const [moodPromptId, setMoodPromptId] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [hint, setHint] = useState("");
   const [saving, setSaving] = useState(false);
@@ -217,14 +215,10 @@ export default function QuickAdd({ open, initial, onClose, onSaved, onMore }) {
       open={Boolean(confirmation)}
       transaction={confirmation}
       onDone={() => {
-        const id = confirmation?.transactionId;
-        const savedType = confirmation?.type;
         setConfirmation(null);
         onClose();
-        if (savedType !== "transfer" && id) setTimeout(() => setMoodPromptId(id), 0);
       }}
     />
-    <MoodPrompt transactionId={moodPromptId} onClose={() => { setMoodPromptId(null); onClose(); }} />
     </>
   );
 }

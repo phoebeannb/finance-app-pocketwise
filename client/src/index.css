@@ -63,16 +63,31 @@ body {
 
 .app-main {
   background:
-    radial-gradient(circle at 90% 0%, rgb(224 231 255 / 0.3), transparent 24rem);
+    radial-gradient(circle at 92% 0%, rgb(224 231 255 / 0.42), transparent 26rem),
+    radial-gradient(circle at 8% 36%, rgb(245 243 255 / 0.3), transparent 32rem);
 }
 
 .modern-card {
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .modern-card:hover {
   border-color: rgb(165 180 252 / 0.65);
-  box-shadow: 0 8px 24px rgb(15 23 42 / 0.08);
+  box-shadow: 0 12px 30px rgb(15 23 42 / 0.09);
+  transform: translateY(-1px);
+}
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #6366f1, #a78bfa 65%, transparent);
+  content: "";
 }
 
 @media (max-width: 640px) {
@@ -136,6 +151,7 @@ option {
 [data-theme="dark"] .shadow-sm, [data-theme="dark"] .shadow-md, [data-theme="dark"] .shadow-lg { --tw-shadow-color: rgb(0 0 0 / 0.35); }
 [data-theme="dark"] .divide-slate-100 > :not(:last-child) { border-color: #334155; }
 [data-theme="dark"] .modern-card:hover { border-color: rgb(99 102 241 / 0.55); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); }
+[data-theme="dark"] .stat-card::before { background: linear-gradient(90deg, #818cf8, #c4b5fd 65%, transparent); }
 [data-theme="dark"] .bg-indigo-50 { background-color: #312e81; }
 [data-theme="dark"] .bg-indigo-100 { background-color: #3730a3; }
 [data-theme="dark"] .bg-emerald-50, [data-theme="dark"] .bg-green-50 { background-color: #064e3b; }
@@ -217,7 +233,7 @@ button:active:not(:disabled), a:active {
   .data-table tr {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.625rem 1.25rem; align-items: start;
     padding: 0.875rem 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 0.75rem;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    box-shadow: 0 4px 14px rgb(15 23 42 / 0.05);
   }
   .data-table td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
   .data-table td::before {
@@ -233,10 +249,10 @@ button:active:not(:disabled), a:active {
   .data-table {
     border-collapse: separate; border-spacing: 0;
     background: #fff; border: 1px solid #e5e7eb; border-radius: 0.75rem; overflow: hidden;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 0.05);
   }
   .data-table thead th {
-    padding: 0.75rem 1rem; text-align: left; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
+    padding: 0.75rem 1rem; text-align: left; background: #f6f7fc; border-bottom: 1px solid #e5e7eb;
     font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #556070;
   }
   .data-table tbody td { padding: 0.875rem 1rem; vertical-align: middle; border-bottom: 1px solid #eef0f3; }
@@ -244,6 +260,13 @@ button:active:not(:disabled), a:active {
   .data-table tbody tr:hover { background: #fafbfc; }
   .data-table td.actions { white-space: nowrap; text-align: right; }
 }
+
+[data-theme="dark"] .data-table { background: #1f2937; border-color: #475569; }
+[data-theme="dark"] .data-table tr { background: #1f2937; border-color: #475569; }
+[data-theme="dark"] .data-table thead th { background: #273449; border-color: #475569; }
+[data-theme="dark"] .data-table tbody td { border-color: #334155; }
+[data-theme="dark"] .data-table tbody tr:hover { background: #273449; }
+[data-theme="dark"] .data-table td::before { color: #cbd5e1; }
 
 @keyframes celebrate { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
 .celebrate { animation: celebrate 0.8s ease-out 2; }

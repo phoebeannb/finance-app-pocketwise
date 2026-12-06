@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 
 // The look of a card, shared everywhere
-export const card = "modern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgb(15_23_42_/_0.05)]";
+export const card = "modern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgb(15_23_42_/_0.06)]";
 
 export function IconButton({ icon: Icon, label, onClick, danger = false, disabled = false }) {
   return (
@@ -16,7 +16,7 @@ export function IconButton({ icon: Icon, label, onClick, danger = false, disable
 
 export function Stat({ label, value, hint, color = "text-slate-900" }) {
   return (
-    <div className={`${card} p-4`}>
+    <div className={`${card} stat-card p-4`}>
       <div className="text-sm text-slate-600">{label}</div>
       <div className={`mt-1 truncate text-2xl font-semibold ${color}`}>{value}</div>
       {hint && <div className="mt-0.5 text-xs text-slate-600">{hint}</div>}

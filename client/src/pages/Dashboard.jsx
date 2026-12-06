@@ -215,26 +215,26 @@ export default function Dashboard() {
 
       {summary && !isEmpty && (
         <>
-          <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2">
-            <div className={`${card} p-5 text-center sm:p-6`}>
-              <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+          <div className="mx-auto grid max-w-4xl gap-3 sm:grid-cols-2">
+            <div className={`${card} flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4`}>
+              <div className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-600">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
                   <ChartNoAxesCombined size={18} aria-hidden="true" />
                 </span>
-                <span>Net Balance</span>
+                <span className="truncate">Net Balance</span>
               </div>
-              <div className={`mt-3 text-4xl font-semibold ${summary.balance < 0 ? "text-red-700" : "text-slate-900"}`}>
+              <div className={`min-w-0 text-right text-lg font-semibold tabular-nums tracking-tight sm:text-2xl ${summary.balance < 0 ? "text-red-700" : "text-slate-900"}`}>
                 {formatMoney(summary.balance)}
               </div>
             </div>
-            <div className={`${card} p-5 text-center sm:p-6`}>
-              <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+            <div className={`${card} flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4`}>
+              <div className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-600">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                   <WalletMinimal size={18} aria-hidden="true" />
                 </span>
-                <span>Available in wallets</span>
+                <span className="truncate">Available in wallets</span>
               </div>
-              <div className={`mt-3 text-3xl font-semibold ${available < 0 ? "text-red-700" : "text-slate-900"}`}>
+              <div className={`min-w-0 text-right text-lg font-semibold tabular-nums tracking-tight sm:text-2xl ${available < 0 ? "text-red-700" : "text-slate-900"}`}>
                 {spendable.length ? formatMoney(available) : "—"}
               </div>
             </div>

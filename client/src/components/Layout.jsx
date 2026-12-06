@@ -69,10 +69,10 @@ const badgeColor = (key) => (key === "budgets" ? "bg-red-600" : "bg-amber-600");
 function Brand({ labels }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center">
-        <img src="/wallet_logo.png" alt="" className="h-14 w-14 object-contain" />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 p-1 ring-1 ring-white/10">
+        <img src="/wallet_logo.png" alt="" className="h-10 w-10 object-contain" />
       </span>
-      {labels && <span className="text-lg font-semibold">PocketWise</span>}
+      {labels && <span className="text-lg font-semibold tracking-tight text-white">PocketWise</span>}
     </div>
   );
 }
@@ -82,8 +82,8 @@ function NavItem({ item, labels, badges }) {
   return (
     <NavLink to={item.to} end={item.end} title={labels ? undefined : item.label} aria-label={labels ? undefined : item.label}
       className={({ isActive }) =>
-        `relative flex items-center rounded-lg text-sm font-medium ${labels ? "gap-3 px-3 py-2.5" : "h-11 w-11 justify-center"} ${
-          isActive ? "bg-blue-500 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        `relative flex items-center rounded-xl text-sm font-medium transition-colors ${labels ? "gap-3 px-3 py-2.5" : "h-11 w-11 justify-center"} ${
+          isActive ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-950/25" : "text-slate-300 hover:bg-white/10 hover:text-white"
         }`}>
       <item.icon className="nav-icon" size={18} aria-hidden="true" />
       {labels && <span className="flex-1">{item.label}</span>}
@@ -109,7 +109,7 @@ function SideNav({ labels, onToggle, badges }) {
         {onToggle && (
           <button type="button" onClick={onToggle} aria-label={labels ? "Collapse the menu" : "Show menu labels"}
             title={labels ? "Collapse the menu" : "Show menu labels"}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+            className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white">
             {labels ? <ChevronLeft size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
           </button>
         )}
@@ -118,7 +118,7 @@ function SideNav({ labels, onToggle, badges }) {
       <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto">
         {GROUPS.map((g) => (
           <div key={g.title}>
-            {labels && <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{g.title}</div>}
+            {labels && <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{g.title}</div>}
             <div className="grid gap-1">
               {g.links.map((l) => <NavItem key={l.to} item={l} labels={labels} badges={badges} />)}
             </div>
@@ -208,22 +208,22 @@ export default function Layout() {
 
   return (
     <QuickAddContext.Provider value={ctx}>
-      <div className="app-shell min-h-screen w-full bg-[#f4f5f7] text-slate-900 sm:flex">
+      <div className="app-shell min-h-screen w-full bg-[#f7f8fc] text-slate-900 sm:flex">
         <a href="#main-content" className="sr-only fixed left-3 top-3 z-[100] rounded-lg bg-white px-4 py-3 font-medium text-indigo-700 shadow-lg focus:not-sr-only">
           Skip to main content
         </a>
         {/* Desktop: full side menu */}
-        <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-200 bg-white text-slate-900 shadow-sm lg:block ${desktopWide ? "w-64" : "w-[72px]"}`}>
+        <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-800 bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 text-white shadow-xl shadow-slate-900/10 lg:block ${desktopWide ? "w-64" : "w-[72px]"}`}>
           <SideNav labels={desktopWide} onToggle={() => setDesktopWide((value) => !value)} badges={badges} />
         </aside>
 
         {/* Tablet: icon rail (tap the arrow to show names) */}
-        <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-200 bg-white text-slate-900 shadow-sm sm:block lg:hidden ${wide ? "w-56" : "w-[72px]"}`}>
+        <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-800 bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 text-white shadow-xl shadow-slate-900/10 sm:block lg:hidden ${wide ? "w-56" : "w-[72px]"}`}>
           <SideNav labels={wide} onToggle={() => setWide((w) => !w)} badges={badges} />
         </aside>
 
         <main id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1 p-4 pb-28 outline-none sm:p-6 sm:pb-8 lg:p-8">
-          <header className="app-surface -mx-4 -mt-4 mb-6 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:-mt-6 sm:px-6 lg:-mx-8 lg:-mt-8 lg:px-8">
+          <header className="app-surface -mx-4 -mt-4 mb-6 flex flex-wrap items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-[0_8px_24px_rgb(15_23_42_/_0.04)] backdrop-blur-xl sm:-mx-6 sm:-mt-6 sm:px-6 lg:-mx-8 lg:-mt-8 lg:px-8">
             <form onSubmit={submitSearch} className="relative min-w-[min(100%,18rem)] flex-1 sm:max-w-xl">
               <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
               <input

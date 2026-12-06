@@ -11,11 +11,11 @@ import { usePrefs } from "../context/PreferencesContext";
 import Modal from "../components/Modal";
 
 const ITEMS = [
-  ["account", "Add a bank or wallet", "Connect the place where your money lives.", "/accounts", Landmark],
-  ["transaction", "Add your first transaction", "Record something you spent or earned.", "/transactions", Receipt],
-  ["budget", "Set a monthly budget", "Give your spending a limit that is easy to follow.", "/budgets", PiggyBank],
-  ["bill", "Track a recurring bill", "Get reminded about rent, utilities, or subscriptions.", "/bills", ListChecks],
-  ["goal", "Create a savings goal", "Give your next financial goal a clear target.", "/goals", Target],
+  ["account", "Add a bank or wallet", "Add an account to track.", "/accounts", Landmark],
+  ["transaction", "Add your first transaction", "Record income or spending.", "/transactions", Receipt],
+  ["budget", "Set a monthly budget", "Set a clear spending limit.", "/budgets", PiggyBank],
+  ["bill", "Track a recurring bill", "Track regular bills and income.", "/bills", ListChecks],
+  ["goal", "Create a savings goal", "Set a target and track progress.", "/goals", Target],
 ];
 
 const PERSONAS = [
@@ -82,7 +82,7 @@ export default function SetupGuide() {
           </div>
           <p className="text-sm font-semibold text-indigo-700">Welcome to PocketWise</p>
           <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Make it yours</h1>
-          <p className="mt-1 max-w-xl text-slate-600">Choose what you need and get your money workspace ready in a few simple steps.</p>
+          <p className="mt-1 max-w-xl text-slate-600">Set up your money workspace in a few quick steps.</p>
         </div>
         <Link to="/" className="shrink-0 text-sm font-medium text-indigo-700 hover:underline">Skip for now</Link>
       </div>

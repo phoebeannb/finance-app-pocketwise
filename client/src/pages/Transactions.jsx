@@ -262,17 +262,17 @@ export default function Transactions() {
       {error && <ErrorBar message={error} onRetry={load} />}
 
       {data && data.total > 0 && (
-        <div className="mb-4" aria-label="Transaction summary">
-          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-700">
-            <span className="w-full font-semibold sm:w-auto">{cardsPeriodLabel}</span>
-            <span className="hidden text-slate-400 sm:inline">·</span>
+        <details className="group mb-3 text-sm" aria-label="Transaction summary">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-md py-1 text-slate-600 hover:text-slate-900">
+            <span>Period totals <span className="text-slate-500">· {cardsPeriodLabel}</span></span>
+            <ChevronRight size={14} aria-hidden="true" className="transition-transform group-open:rotate-90" />
+          </summary>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 px-1 pt-2 text-slate-700">
             <span>Income <b className="tabular-nums text-green-700">{formatMoney(data.totals.income)}</b></span>
-            <span className="text-slate-400">·</span>
             <span>Expenses <b className="tabular-nums text-slate-900">{formatMoney(data.totals.expenses)}</b></span>
-            <span className="text-slate-400">·</span>
             <span>Net <b className={`tabular-nums ${data.totals.income - data.totals.expenses < 0 ? "text-amber-700" : "text-green-700"}`}>{formatMoney(data.totals.income - data.totals.expenses)}</b></span>
-          </p>
-        </div>
+          </div>
+        </details>
       )}
 
       <div className="mb-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
@@ -356,13 +356,13 @@ export default function Transactions() {
 
       {data && data.total > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          {selectMode ? (
+          {selectMode && (
             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={allOnPage} onChange={toggleAll} className="h-4 w-4 accent-indigo-600" />
               Select all
             </label>
-          ) : <span className="text-sm text-slate-600">{data.total} transactions</span>}
-          <span className="text-sm text-slate-600">Showing {start}–{end} of {data.total}</span>
+          )}
+          <span className="text-sm text-slate-600">Showing {start}–{end} of {data.total} transactions</span>
         </div>
       )}
 
@@ -420,7 +420,7 @@ export default function Transactions() {
                 const mood = moodOf(t.mood);
                 const meta = [txAccount(t) !== "—" ? txAccount(t) : "", fmtTime(t.date)].filter(Boolean).join(" · ");
                 return (
-                  <li key={t._id} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-1 py-4 hover:bg-slate-50 sm:grid-cols-[auto_auto_minmax(0,1fr)_8rem_8rem] sm:gap-3 sm:px-2">
+                  <li key={t._id} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-1 py-3 hover:bg-slate-50 sm:grid-cols-[auto_auto_minmax(0,1fr)_8rem_8rem] sm:gap-3 sm:px-2">
                     <span className={`${selectMode ? "flex" : "hidden sm:flex"} h-4 w-4 items-center justify-center`}>
                       {selectMode && <input type="checkbox" checked={selected.has(t._id)} onChange={() => toggle(t._id)}
                         aria-label={`Select ${txTitle(t)} ${formatMoney(t.amount)}`} className="h-4 w-4 accent-indigo-600" />}

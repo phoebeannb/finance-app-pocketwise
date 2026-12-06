@@ -8,13 +8,14 @@ const router = express.Router();
 router.use(auth);
 
 const LIABILITIES = ["Credit Card", "Loan"];
+const PROVIDER_TYPES = ["Bank Account", "Credit Card", "Other"];
 const r2 = (n) => Math.round(n * 100) / 100;
 
 const pick = ({ name, type, provider, balance, notes, color }) => ({
   name,
   type,
   notes,
-  provider: type === "Bank Account" ? provider : "",
+  provider: PROVIDER_TYPES.includes(type) ? provider : "",
   balance: Number(balance) || 0,
   color: ["indigo", "blue", "green", "amber", "rose", "slate"].includes(color) ? color : "indigo",
 });

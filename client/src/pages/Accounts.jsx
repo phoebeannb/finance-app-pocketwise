@@ -9,7 +9,8 @@ import ConfirmModal from "../components/ConfirmModal";
 import BankPicker from "../components/BankPicker";
 import AccountDetails from "../components/AccountDetails";
 import BrandLogo from "../components/BrandLogo";
-import { IconButton, Stat, Empty, ErrorBar, card } from "../components/ui";
+import { Stat, Empty, ErrorBar, card } from "../components/ui";
+import { CARD_ISSUERS } from "../utils/banks";
 
 const TYPES = ["Bank Account", "Credit Card", "Loan", "Investment", "Asset", "Other"];
 const LIABILITIES = ["Credit Card", "Loan"];
@@ -34,6 +35,50 @@ const VISUAL = {
 const GROUP_TITLE = {
   "Bank Account": "Bank Account/Wallet", "Credit Card": "Credit cards", "Loan": "Loans",
   "Investment": "Investments", "Asset": "Assets", "Other": "Other",
+};
+const CARD_GRADIENT = {
+  "Bank Account": "from-indigo-700 via-blue-900 to-slate-950",
+  "Credit Card": "from-rose-700 via-red-900 to-slate-950",
+  "Loan": "from-amber-600 via-orange-800 to-slate-950",
+  "Investment": "from-emerald-600 via-teal-800 to-slate-950",
+  "Asset": "from-sky-600 via-blue-800 to-slate-950",
+  "Other": "from-violet-700 via-indigo-900 to-slate-950",
+};
+const PROVIDER_GRADIENT = {
+  bpi: "from-red-800 via-red-950 to-slate-950",
+  bdo: "from-red-700 via-rose-900 to-slate-950",
+  metrobank: "from-red-700 via-red-950 to-slate-950",
+  landbank: "from-emerald-700 via-green-950 to-slate-950",
+  pnb: "from-sky-700 via-blue-950 to-slate-950",
+  "security bank": "from-sky-700 via-blue-950 to-slate-950",
+  unionbank: "from-orange-600 via-red-800 to-slate-950",
+  rcbc: "from-blue-600 via-indigo-950 to-slate-950",
+  "china bank": "from-red-700 via-rose-950 to-slate-950",
+  eastwest: "from-violet-700 via-indigo-950 to-slate-950",
+  dbp: "from-blue-700 via-indigo-950 to-slate-950",
+  psbank: "from-red-700 via-red-950 to-slate-950",
+  aub: "from-sky-700 via-blue-950 to-slate-950",
+  robinsons: "from-red-600 via-rose-900 to-slate-950",
+  maybank: "from-lime-600 via-emerald-800 to-slate-950",
+  hsbc: "from-red-700 via-red-950 to-slate-950",
+  gotyme: "from-fuchsia-600 via-violet-900 to-slate-950",
+  maya: "from-cyan-500 via-blue-800 to-indigo-950",
+  tonik: "from-fuchsia-600 via-purple-900 to-slate-950",
+  uno: "from-sky-600 via-blue-900 to-slate-950",
+  seabank: "from-sky-500 via-blue-800 to-slate-950",
+  cimb: "from-rose-600 via-red-900 to-slate-950",
+  uniondigital: "from-indigo-600 via-violet-900 to-slate-950",
+  ofbank: "from-emerald-700 via-green-950 to-slate-950",
+  gcash: "from-blue-500 via-blue-800 to-slate-950",
+  shopeepay: "from-orange-500 via-red-700 to-slate-950",
+  grabpay: "from-emerald-500 via-green-800 to-slate-950",
+  coins: "from-blue-600 via-indigo-900 to-slate-950",
+};
+
+const cardGradient = (provider, type) => {
+  const name = provider.toLowerCase();
+  const key = Object.keys(PROVIDER_GRADIENT).find((brand) => name.includes(brand));
+  return key ? PROVIDER_GRADIENT[key] : CARD_GRADIENT[type];
 };
 
 const field =
@@ -81,7 +126,7 @@ export default function Accounts() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === "type") setForm({ ...form, type: value, provider: value === "Bank Account" ? form.provider : "" });
+    if (name === "type") setForm({ ...form, type: value, provider: ["Bank Account", "Credit Card", "Other"].includes(value) ? form.provider : "" });
     else setForm({ ...form, [name]: value });
   };
 
@@ -159,6 +204,7 @@ export default function Accounts() {
         const [Icon, tone] = VISUAL[type];
         const owed = LIABILITIES.includes(type);
         const total = group.reduce((s, a) => s + a.currentBalance, 0);
+        const balanceLabel = owed ? "Currently owed" : ["Investment", "Asset"].includes(type) ? "Current value" : "Available balance";
         return (
           <section key={type} className="mb-8" aria-labelledby={`g-${type}`}>
             <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
@@ -168,29 +214,43 @@ export default function Accounts() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {group.map((a) => (
                 <article key={a._id} onClick={(event) => { if (!event.target.closest("button")) setViewing(a); }}
-                  className={`${card} flex cursor-pointer flex-col p-4 transition hover:-translate-y-0.5 hover:shadow-lg`}>
-                  <div className="flex items-start gap-3">
+                  className={`${card} group relative flex min-h-60 cursor-pointer flex-col overflow-hidden border-white/15 bg-gradient-to-br ${cardGradient(a.provider || "", type)} p-5 text-white shadow-xl shadow-slate-900/10 transition hover:-translate-y-1 hover:shadow-2xl`}>
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border border-white/10 bg-white/5" />
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-8 h-32 w-32 rounded-full border border-white/10" />
+                  <div className="relative z-10 flex items-start gap-3">
                     {a.provider
                       ? <BrandLogo name={a.provider} label={a.name} />
-                      : <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${COLORS.find(([key]) => key === a.color)?.[2] || tone}`}><Icon size={20} /></span>}
+                      : <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${COLORS.find(([key]) => key === a.color)?.[2] || tone}`}><Icon size={20} /></span>}
                     <div className="min-w-0 flex-1">
-                      <h4 className="truncate font-semibold text-slate-900">{a.name}</h4>
-                      <p className="truncate text-sm text-slate-600">{a.provider || a.type}{a.notes ? ` · ${a.notes}` : ""}</p>
+                      <h4 className="truncate font-semibold text-white">{a.name}</h4>
+                      <p className="truncate text-sm text-white/70">{a.provider || a.type}</p>
                     </div>
+                    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85">
+                      <Icon size={17} />
+                    </span>
                   </div>
-                  <div className="mt-4">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">{owed ? "Currently owed" : "Balance"}</div>
-                    <div className={`text-2xl font-semibold ${owed ? "text-red-700" : a.currentBalance < 0 ? "text-red-700" : "text-slate-900"}`}>
+                  {["Bank Account", "Credit Card", "Other"].includes(type) && (
+                    <div aria-hidden="true" className="relative z-10 mt-5 h-8 w-11 overflow-hidden rounded-md border border-amber-100/50 bg-gradient-to-br from-amber-100/90 via-yellow-300/70 to-amber-500/60 shadow-inner">
+                      <span className="absolute inset-x-0 top-1/3 border-t border-amber-900/25" />
+                      <span className="absolute inset-x-0 top-2/3 border-t border-amber-900/25" />
+                      <span className="absolute inset-y-0 left-1/3 border-l border-amber-900/25" />
+                      <span className="absolute inset-y-0 left-2/3 border-l border-amber-900/25" />
+                    </div>
+                  )}
+                  <div className="relative z-10 mt-6">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/65">{balanceLabel}</div>
+                    <div className={`truncate text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl ${a.currentBalance < 0 ? "text-rose-200" : "text-white"}`} title={formatMoney(a.currentBalance)}>
                       {formatMoney(a.currentBalance)}
                     </div>
                   </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                    <button onClick={() => setViewing(a)} className="flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:underline">
+                  <div className="relative z-10 mt-auto flex items-center justify-between border-t border-white/15 pt-3">
+                    <button type="button" onClick={() => setViewing(a)} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white">
                       <Eye size={16} aria-hidden="true" /> View details
                     </button>
-                    <div className="flex">
-                      <IconButton icon={Pencil} label="Edit" onClick={() => openEdit(a)} />
-                    </div>
+                    <button type="button" onClick={() => openEdit(a)} aria-label={`Edit ${a.name}`} title="Edit account"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white">
+                      <Pencil size={16} aria-hidden="true" />
+                    </button>
                   </div>
                 </article>
               ))}
@@ -208,10 +268,17 @@ export default function Accounts() {
             {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
 
-          {form.type === "Bank Account" && (
+          {["Bank Account", "Credit Card", "Other"].includes(form.type) && (
             <>
-              <span className="block text-sm font-medium text-slate-700">Bank / E-wallet</span>
-              <BankPicker value={form.provider} onChange={(provider) => setForm({ ...form, provider })} />
+              <span className="block text-sm font-medium text-slate-700">
+                {form.type === "Credit Card" ? "Card issuer" : form.type === "Other" ? "Wallet provider (optional)" : "Bank / E-wallet"}
+              </span>
+              <BankPicker
+                value={form.provider}
+                groups={form.type === "Credit Card" ? [{ group: "Card issuers", options: CARD_ISSUERS }] : undefined}
+                placeholder={form.type === "Credit Card" ? "Select card issuer" : "Select bank or e-wallet"}
+                onChange={(provider) => setForm({ ...form, provider })}
+              />
             </>
           )}
 

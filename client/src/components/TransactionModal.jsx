@@ -10,7 +10,6 @@ import { toast } from "../utils/toast";
 import Modal from "./Modal";
 import CategoryModal from "./CategoryModal";
 import ReceiptField from "./ReceiptField";
-import MoodPrompt from "./MoodPrompt";
 import TransactionConfirmation from "./TransactionConfirmation";
 import { categoryVisual } from "./CategoryLabel";
 import AmountInput from "./AmountInput";
@@ -74,7 +73,6 @@ export default function TransactionModal({ open, onClose, onSaved, editing, init
   const [splitEnabled, setSplitEnabled] = useState(false);
   const [splits, setSplits] = useState([{ category: "", amount: "" }, { category: "", amount: "" }]);
   const [catOpen, setCatOpen] = useState(false);
-  const [moodPromptId, setMoodPromptId] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const goalSelectRef = useRef(null);
   const { expense, income, reload } = useCategories();
@@ -408,11 +406,8 @@ export default function TransactionModal({ open, onClose, onSaved, editing, init
         open={Boolean(confirmation)}
         transaction={confirmation}
         onDone={() => {
-          const id = confirmation?.transactionId;
-          const type = confirmation?.type;
           setConfirmation(null);
           onClose();
-          if (type !== "transfer" && id) setTimeout(() => setMoodPromptId(id), 0);
         }}
       />
 
@@ -423,7 +418,6 @@ export default function TransactionModal({ open, onClose, onSaved, editing, init
         onClose={() => setCatOpen(false)}
         onCreated={(name) => { setForm((f) => ({ ...f, category: name })); reload(); }}
       />
-      <MoodPrompt transactionId={moodPromptId} onClose={() => { setMoodPromptId(null); onClose(); }} />
     </>
   );
 }
