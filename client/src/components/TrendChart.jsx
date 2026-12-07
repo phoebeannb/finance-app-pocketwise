@@ -5,7 +5,7 @@ import { formatMoney, formatMoneyCompact } from "../utils/format";
 import useMediaQuery from "../hooks/useMediaQuery";
 
 // series = [{ key, name, color }]; kind = "bar" | "line"; onSelect(point) runs when a bar or point is clicked
-export default function TrendChart({ data, series, kind = "bar", onSelect, label }) {
+export default function TrendChart({ data, series, kind = "bar", onSelect, label, heightClassName = "h-64 sm:h-72" }) {
   const phone = useMediaQuery("(max-width: 639px)");
   const common = { data, margin: { top: 8, right: 8, left: 0, bottom: 0 } };
   const description = label || `${series.map((s) => s.name).join(" and ")} over time`;
@@ -21,7 +21,7 @@ export default function TrendChart({ data, series, kind = "bar", onSelect, label
   );
 
   return (
-    <div className="h-64 w-full sm:h-72" role="img" aria-label={description}>
+    <div className={`${heightClassName} w-full`} role="img" aria-label={description}>
       <ResponsiveContainer>
         {kind === "line" ? (
           <LineChart {...common}

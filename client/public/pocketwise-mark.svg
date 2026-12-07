@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <g transform="rotate(-23 17 24)">
+    <rect x="7" y="12" width="19" height="25" rx="4" fill="#24A36F"/>
+    <circle cx="16.5" cy="24.5" r="4" fill="#B8F1D2"/>
+  </g>
+  <g transform="rotate(12 40 22)">
+    <rect x="33" y="8" width="13" height="27" rx="3" fill="#F36D5E"/>
+    <path d="M36.5 16h6M36.5 20h6M36.5 24h4" stroke="#FFF1EE" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(18 52 24)">
+    <rect x="46" y="13" width="13" height="23" rx="3" fill="#4B9FE8"/>
+    <path d="M48.5 25c0-2 1.6-3.5 3.8-3.5 1.4 0 2.5.6 3.1 1.7h1.2v2.5h-1.3c-.4 1.7-1.6 2.8-3.4 2.8h-1.5v1.8h-1.8v-3c-.7-.6-1.1-1.4-1.1-2.3Z" fill="#E5F4FF"/>
+    <circle cx="53" cy="23.5" r=".7" fill="#3985C8"/>
+  </g>
+  <circle cx="29.5" cy="18.5" r="11.5" fill="#FFBD31"/>
+  <circle cx="29.5" cy="18.5" r="10.2" stroke="#F59E0B" stroke-width="1.2"/>
+  <text x="29.5" y="24.5" fill="#FFF" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">₱</text>
+  <path d="M7 31h50v18a9 9 0 0 1-9 9H16a9 9 0 0 1-9-9V31Z" fill="#08745F"/>
+  <path d="M7 35h50" stroke="#0B8B70" stroke-width="2"/>
+  <path d="M40 40h15a4 4 0 0 1 4 4v7H43a7 7 0 0 1-7-7v0a4 4 0 0 1 4-4Z" fill="#0B5D51" stroke="#31A58A" stroke-width="1.5"/>
+  <circle cx="47.5" cy="45.5" r="2" fill="#9FE6CB"/>
+</svg>

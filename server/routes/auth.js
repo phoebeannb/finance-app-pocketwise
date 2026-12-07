@@ -55,13 +55,24 @@ router.post("/forgot-password", async (req, res) => {
       user.resetPasswordCodeExpires = Date.now() + 15 * 60 * 1000;
       await user.save();
 
-      await sendPasswordResetEmail({ to: user.email, name: user.name, code });
+      try {
+        await sendPasswordResetEmail({ to: user.email, name: user.name, code });
+      } catch (emailError) {
+        console.error("Password reset email failed:", emailError.message);
+        user.resetPasswordCode = undefined;
+        user.resetPasswordCodeExpires = undefined;
+        await user.save();
+        return res.status(503).json({
+          message: "Password reset email is temporarily unavailable. Please try again later.",
+        });
+      }
     }
 
     // Same answer whether or not the email exists, so nobody can probe for accounts
     res.json({ message: "If that email exists, a six-digit reset code has been sent." });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("Password reset request failed:", err.message);
+    res.status(500).json({ message: "Unable to process password reset request." });
   }
 });
 

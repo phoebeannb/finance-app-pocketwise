@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, AlertCircle, ArrowDownLeft, ArrowUpRight, ScanLine, WalletMinimal, PiggyBank, AlertTriangle, TrendingUp, ChartNoAxesCombined, ArrowRight, Target, ReceiptText, ListChecks } from "lucide-react";
+import { Sparkles, ArrowDownLeft, ArrowUpRight, ScanLine, WalletMinimal, PiggyBank, ArrowRight, Target, ReceiptText, ListChecks } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { useQuickAdd } from "../context/QuickAddContext";
@@ -18,8 +18,6 @@ import { Empty, ErrorBar, card } from "../components/ui";
 import TrendChart from "../components/TrendChart";
 import SpendingPieChart from "../components/SpendingPieChart";
 
-const SPENDABLE = ["Bank Account", "Other"];
-
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -31,18 +29,10 @@ const dueLabel = (iso) => {
   const n = Math.round((new Date(iso).getTime() - today) / 86400000);
   return n < 0 ? "Overdue" : n === 0 ? "Due today" : n === 1 ? "Tomorrow" : `In ${n} days`;
 };
-const overviewDate = (iso) => new Intl.DateTimeFormat("en-US", {
-  weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
+const overviewDate = (iso) => new Intl.DateTimeFormat("en-PH", {
+  month: "short", day: "numeric", timeZone: "UTC",
 }).format(new Date(iso));
-const monthRange = (value) => {
-  const [year, month] = value.split("-").map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  const format = (date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return `${format(start)} - ${format(end)}, ${year}`;
-};
-
-function MetricCard({ label, value, icon: Icon, iconTone, detail, children }) {
+function MetricCard({ label, value, icon: Icon, iconTone, detail, valueTone = "text-slate-900", children }) {
   return (
     <div className={`${card} relative overflow-hidden p-5`}>
       <div className="relative flex items-start justify-between gap-3">
@@ -53,7 +43,7 @@ function MetricCard({ label, value, icon: Icon, iconTone, detail, children }) {
             </span>
             <span>{label}</span>
           </div>
-          <div className="mt-4 truncate text-3xl font-bold tracking-tight text-slate-900">{value}</div>
+          <div className={`mt-4 truncate text-3xl font-bold tracking-tight ${valueTone}`}>{value}</div>
         </div>
         {children}
       </div>
@@ -71,24 +61,21 @@ export default function Dashboard() {
   const [reportError, setReportError] = useState("");
   const [ins, setIns] = useState(null);
   const [accounts, setAccounts] = useState(null);
-  const [budgets, setBudgets] = useState([]);
   const [recent, setRecent] = useState([]);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     try {
-      const [s, t, a, b, ni] = await Promise.all([
+      const [s, t, a, ni] = await Promise.all([
         api.get("/transactions/summary", { params: { month } }),
         api.get("/transactions", { params: { limit: 6 } }),
         api.get("/accounts"),
-        api.get("/budgets", { params: { month } }).catch(() => ({ data: [] })),
         api.get("/insights", { params: { month } }).catch(() => ({ data: null })),
       ]);
       setSummary(s.data);
       setRecent(t.data);
       setAccounts(a.data);
-      setBudgets(b.data);
       setIns(ni.data);
       setError("");
     } catch (err) {
@@ -100,55 +87,15 @@ export default function Dashboard() {
   useEffect(() => {
     api.get("/reports", { params: { period: "monthly" } })
       .then(({ data }) => { setMonthlyReport(data); setReportError(""); })
-      .catch((err) => setReportError(err.response ? "Could not load monthly spending." : "Can't reach the server to load monthly spending."));
+      .catch((err) => setReportError(err.response ? "Could not load the earnings overview." : "Can't reach the server to load the earnings overview."));
   }, [refreshKey]);
 
   const handleSaved = () => { load(); setRefreshKey((k) => k + 1); };
 
   const firstName = (user?.name || "").split(" ")[0];
-  const spendable = (accounts || []).filter((a) => SPENDABLE.includes(a.type));
-  const available = spendable.reduce((s, a) => s + a.currentBalance, 0);
-  const investments = (accounts || []).filter((a) => a.type === "Investment").reduce((s, a) => s + a.currentBalance, 0);
+  const bankAccounts = (accounts || []).filter((a) => a.type === "Bank Account");
+  const available = bankAccounts.reduce((s, a) => s + Math.max(a.currentBalance, 0), 0);
   const isEmpty = summary && accounts && accounts.length === 0 && recent.length === 0;
-  const setupActions = [
-    !accounts?.length && { text: "Add a bank or wallet so PocketWise can calculate your available balance.", to: "/accounts", action: "Add account" },
-    !budgets?.length && { text: "Set a monthly budget to see how much you can safely spend.", to: "/budgets", action: "Set budget" },
-    !ins?.billsDue?.items?.length && { text: "Add a recurring bill so you can get reminders before it is due.", to: "/bills", action: "Add bill" },
-  ].filter(Boolean);
-  const attention = [
-    ...(budgets || []).filter((b) => b.spent >= b.limit * 0.8).slice(0, 2).map((b) => ({
-      severity: b.spent >= b.limit ? "urgent" : "attention",
-      text: b.spent >= b.limit
-        ? `${b.category} is over budget by ${formatMoney(b.spent - b.limit)}.`
-        : `${b.category} is at ${Math.round((b.spent / b.limit) * 100)}% of its budget.`,
-      to: "/budgets",
-      action: "Review budget",
-    })),
-    ...(ins?.billsDue?.items || []).filter((b) => {
-      const d = new Date(b.nextDate);
-      const today = new Date();
-      const days = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-      return days <= (b.reminderDays ?? 3);
-    }).slice(0, 2).map((b) => ({
-      severity: "attention",
-      text: `${b.name} is ${dueLabel(b.nextDate).toLowerCase()}.`,
-      to: "/bills",
-      action: "View bills",
-    })),
-    ...(ins?.billsDue?.items || []).filter((b) => b.valueRating === "unused").slice(0, 1).map((b) => ({
-      severity: "attention",
-      text: `${b.name} is marked unused and is still due soon.`,
-      to: "/bills",
-      action: "Review subscription",
-    })),
-    ...spendable.filter((a) => a.currentBalance < 0).slice(0, 1).map((a) => ({
-      severity: "urgent",
-      text: `${a.name} has a negative balance of ${formatMoney(Math.abs(a.currentBalance))}.`,
-      to: "/accounts",
-      action: "View account",
-    })),
-  ].filter(Boolean);
-  const nextActions = attention.length ? attention.slice(0, 4) : setupActions.slice(0, 4);
   return (
     <div className="w-full">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -178,9 +125,12 @@ export default function Dashboard() {
       {error && <ErrorBar message={error} onRetry={load} />}
 
       {!summary && !error && (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-48 lg:col-span-2" /><Skeleton className="h-48" /></div>
-          <div className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /></div>
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <Skeleton className="h-[34rem]" />
+          <div className="space-y-4 xl:col-span-2">
+            <div className="grid gap-4 sm:grid-cols-2"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>
+            <Skeleton className="h-[24rem]" />
+          </div>
         </div>
       )}
 
@@ -215,115 +165,114 @@ export default function Dashboard() {
 
       {summary && !isEmpty && (
         <>
-          <div className="mx-auto grid max-w-4xl gap-3 sm:grid-cols-2">
-            <div className={`${card} flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4`}>
-              <div className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-600">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-                  <ChartNoAxesCombined size={18} aria-hidden="true" />
-                </span>
-                <span className="truncate">Net Balance</span>
+          <div className="grid items-start gap-4 xl:grid-cols-12">
+            <section className={`${card} flex flex-col p-4 sm:p-5 xl:col-span-4`} aria-labelledby="account-balance-title">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="account-balance-title" className="text-lg font-semibold">Account Balance</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">Available cash</p>
+                </div>
+                <Link to="/accounts" className="shrink-0 text-sm font-medium text-indigo-700 hover:underline">Manage</Link>
               </div>
-              <div className={`min-w-0 text-right text-lg font-semibold tabular-nums tracking-tight sm:text-2xl ${summary.balance < 0 ? "text-red-700" : "text-slate-900"}`}>
-                {formatMoney(summary.balance)}
-              </div>
-            </div>
-            <div className={`${card} flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4`}>
-              <div className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-600">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                  <WalletMinimal size={18} aria-hidden="true" />
-                </span>
-                <span className="truncate">Available in wallets</span>
-              </div>
-              <div className={`min-w-0 text-right text-lg font-semibold tabular-nums tracking-tight sm:text-2xl ${available < 0 ? "text-red-700" : "text-slate-900"}`}>
-                {spendable.length ? formatMoney(available) : "—"}
+              <p className="mt-4 text-4xl font-extrabold tabular-nums tracking-tight text-indigo-700 sm:text-5xl">
+                {bankAccounts.length ? formatMoney(available) : "—"}
+              </p>
+            </section>
+
+            <div className="grid min-w-0 gap-4 xl:col-span-8">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <MetricCard label="Total Expenses" value={formatMoney(summary.expenses)}
+                  icon={ArrowUpRight} iconTone="bg-rose-100 text-rose-700"
+                  detail={monthLabel(month)} />
+                <MetricCard label="Total Savings" value={formatMoney(summary.goalSavings)}
+                  icon={PiggyBank} iconTone="bg-amber-100 text-amber-700"
+                  detail="Across your savings goals" />
               </div>
             </div>
           </div>
 
-          <section className={`${card} mt-5 overflow-hidden p-4 sm:p-5`} aria-labelledby="month-overview-title">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 id="month-overview-title" className="text-lg font-semibold">This Month Overview</h3>
-                <p className="mt-0.5 text-sm text-slate-500">{monthRange(month)}</p>
+          <div className="mt-4 grid items-stretch gap-4 xl:grid-cols-12">
+            <section className={`${card} min-w-0 p-4 sm:p-5 xl:col-span-7`} aria-labelledby="overview-title">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 id="overview-title" className="text-lg font-semibold">Overview</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">Earnings over the last 12 months</p>
+                </div>
               </div>
-              <MonthStepper month={month} onChange={setMonth} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Income" value={formatMoney(summary.income)}
-              icon={ArrowDownLeft} tone="bg-emerald-100" iconTone="bg-emerald-100 text-emerald-700"
-              detail={<span className="font-medium text-emerald-700">Money In</span>}>
-            </MetricCard>
-            <MetricCard label="Expenses" value={formatMoney(summary.expenses)}
-              icon={ArrowUpRight} tone="bg-rose-100" iconTone="bg-rose-100 text-rose-700"
-              detail={<span className="font-medium text-slate-600">Money Out</span>}>
-            </MetricCard>
-            <MetricCard label="Savings"
-              value={formatMoney(summary.saved || 0)}
-              icon={PiggyBank} tone="bg-amber-100" iconTone="bg-amber-100 text-amber-700"
-              detail="Saved this month" />
-            <MetricCard label="Investments" value={formatMoney(investments)}
-              icon={TrendingUp} tone="bg-sky-100" iconTone="bg-sky-100 text-sky-700"
-              detail="Current value" />
-            </div>
-          </section>
-
-          <section className={`${card} mt-5 p-4 sm:p-5`} aria-labelledby="monthly-spending-title">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 id="monthly-spending-title" className="text-lg font-semibold">Monthly Spending</h3>
-                <p className="mt-0.5 text-sm text-slate-500">Total spent in {monthLabel(month)}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xl font-semibold text-slate-900">{formatMoney(summary.expenses)}</span>
-                <Link to="/reports" className="text-sm font-medium text-indigo-700 hover:underline">View reports</Link>
-              </div>
-            </div>
-            <div className="grid items-start gap-5 xl:grid-cols-2">
-              <div className="min-w-0">
-                {reportError ? (
-                  <p role="alert" className="py-6 text-center text-sm text-slate-600">{reportError}</p>
-                ) : monthlyReport ? (
-                  <TrendChart
-                    data={monthlyReport.series}
-                    series={[{ key: "expenses", name: "Expenses", color: "#b91c1c" }]}
-                    label="Monthly spending over the last 12 months"
+              <div className="grid min-w-0 gap-4">
+                <div className="min-w-0">
+                  {reportError ? (
+                    <p role="alert" className="py-6 text-center text-sm text-slate-600">{reportError}</p>
+                  ) : monthlyReport ? (
+                    <TrendChart
+                      data={monthlyReport.series}
+                      series={[{ key: "income", name: "Earnings", color: "#059669" }]}
+                      label="Earnings over the last 12 months"
+                      heightClassName="h-48 sm:h-52"
+                    />
+                  ) : (
+                    <Skeleton className="h-48 sm:h-52" />
+                  )}
+                </div>
+                <div className="min-w-0 border-t border-slate-100 pt-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-semibold">Spending by category</h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MonthStepper month={month} onChange={setMonth} />
+                    </div>
+                  </div>
+                  <SpendingPieChart
+                    categories={summary.byCategory || []}
+                    label={`Spending by category for ${monthLabel(month)}`}
+                    compact
                   />
-                ) : (
-                  <Skeleton className="h-64 sm:h-72" />
-                )}
+                </div>
               </div>
-              <div className="min-w-0">
-                <h4 className="mb-1 font-semibold">Spending by category</h4>
-                <p className="mb-2 text-xs text-slate-500">{monthLabel(month)}</p>
-                <SpendingPieChart
-                  categories={summary.byCategory || []}
-                  label={`Spending by category for ${monthLabel(month)}`}
-                />
-              </div>
-            </div>
-          </section>
-
-          {nextActions.length > 0 && (
-            <section className={`${card} mt-5 border-amber-200 bg-amber-50/50 p-4 sm:p-5`} aria-labelledby="attention-title">
-              <div className="mb-2 flex items-center gap-2">
-                <AlertCircle size={18} className="text-amber-700" aria-hidden="true" />
-                <h3 id="attention-title" className="text-base font-semibold">What should I do next?</h3>
-              </div>
-              <ul className="divide-y divide-slate-200">
-                {nextActions.map((item) => (
-                  <li key={item.text} className="flex flex-wrap items-center justify-between gap-2 border-slate-200 py-2 first:pt-0 last:pb-0">
-                    <span className="flex items-center gap-2 text-sm text-slate-700">
-                      {item.severity === "urgent" ? <AlertTriangle size={16} className="text-amber-600" aria-hidden="true" /> : <AlertCircle size={16} className="text-slate-400" aria-hidden="true" />}
-                      {item.text}
-                    </span>
-                    <Link to={item.to} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">{item.action}</Link>
-                  </li>
-                ))}
-              </ul>
             </section>
-          )}
 
-          <div className="mt-5"><InboxList refreshKey={refreshKey} onChanged={handleSaved} /></div>
+            <section className={`${card} min-w-0 p-4 sm:p-5 xl:col-span-5`} aria-labelledby="recent-title">
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h3 id="recent-title" className="text-lg font-semibold">Recent Transactions</h3>
+                <Link to="/transactions" className="text-sm font-medium text-indigo-700 hover:underline">View all</Link>
+              </div>
+              {recent.length === 0 ? (
+                <p className="text-slate-600">No transactions yet.</p>
+              ) : (
+                <table className="w-full table-fixed text-left text-xs">
+                  <thead className="border-b border-slate-200 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
+                    <tr>
+                      <th scope="col" className="w-[46%] px-1.5 py-2">Activity</th>
+                      <th scope="col" className="w-[23%] px-1.5 py-2">Date</th>
+                      <th scope="col" className="w-[31%] px-1.5 py-2 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {recent.map((t) => (
+                      <tr key={t._id}>
+                        <td className="px-1.5 py-3">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <CategoryBadge t={t} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-slate-800">{txTitle(t)}</p>
+                              {hasNote(t) && <p className="truncate text-[11px] text-slate-500">{txNote(t)}</p>}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-1.5 py-3 text-slate-600">{overviewDate(t.date)}</td>
+                        <td className={`whitespace-nowrap px-1.5 py-3 text-right text-[11px] font-semibold ${txColor(t)}`}>
+                          {txSign(t)}{formatMoney(t.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          </div>
+
+          <div className="mt-4"><SavingsGoalsPanel refreshKey={refreshKey} /></div>
+
+          <div className="mt-4"><InboxList refreshKey={refreshKey} onChanged={handleSaved} /></div>
 
           <div className="mt-5 grid gap-5 xl:grid-cols-2">
             <section className={`${card} p-4 sm:p-5`} aria-labelledby="due-title">
@@ -353,36 +302,7 @@ export default function Dashboard() {
                 <p className="text-slate-600">Nothing due soon. <Link to="/bills" className="font-medium text-indigo-700 hover:underline">Add a bill</Link> to be reminded.</p>
               )}
             </section>
-            <SavingsGoalsPanel refreshKey={refreshKey} />
-          </div>
-
-          <div className="mt-5 grid gap-5 xl:grid-cols-2">
             <BudgetsPanel refreshKey={refreshKey} />
-
-            <section className={`${card} p-4 sm:p-5`} aria-labelledby="recent-title">
-              <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h3 id="recent-title" className="text-lg font-semibold">Recent Transactions</h3>
-                <Link to="/transactions" className="text-sm font-medium text-indigo-700 hover:underline">View all</Link>
-              </div>
-              {recent.length === 0 ? (
-                <p className="text-slate-600">No transactions yet.</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {recent.map((t) => (
-                    <li key={t._id} className="flex items-center gap-3 py-2.5">
-                      <CategoryBadge t={t} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-medium">{txTitle(t)}</div>
-                        <div className={`truncate text-xs ${hasNote(t) ? "text-slate-700" : "italic text-slate-600"}`}>
-                          {txNote(t)} · {overviewDate(t.date)}
-                        </div>
-                      </div>
-                      <div className={`shrink-0 font-semibold ${txColor(t)}`}>{txSign(t)}{formatMoney(t.amount)}</div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
           </div>
         </>
       )}

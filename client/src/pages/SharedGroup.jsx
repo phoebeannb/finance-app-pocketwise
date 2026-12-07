@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, CheckCircle2, Copy, Plus, Receipt, Sparkles, Users, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CheckCircle2, Copy, Plus, Receipt, Sparkles, Trash2, Users, WalletCards } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { formatMoney } from "../utils/format";
 import { toast } from "../utils/toast";
 import { ErrorBar, Empty, card } from "../components/ui";
+import ConfirmModal from "../components/ConfirmModal";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -25,6 +26,7 @@ export default function SharedGroup() {
   const [expenses, setExpenses] = useState([]);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ description: "", total: "", splitMode: "equal", shares: {}, direction: "owed_to_me" });
 
@@ -87,6 +89,11 @@ export default function SharedGroup() {
   const openExpenses = useMemo(() => expenses.filter((item) => item.status === "open"), [expenses]);
   const totalShared = expenses.reduce((sum, item) => sum + Number(item.total || 0), 0);
   const remaining = openExpenses.reduce((sum, item) => sum + Number(item.amountOwed || 0), 0);
+  const deleteGroup = async () => {
+    await api.delete(`/shared-groups/${id}`);
+    toast.success("Group deleted. Shared expenses remain in each creator's personal history.");
+    navigate("/debts", { replace: true });
+  };
 
   if (!group && !error) return <div className="p-6 text-sm text-slate-600">Loading group...</div>;
 
@@ -99,7 +106,15 @@ export default function SharedGroup() {
           <div className="absolute -bottom-28 right-24 h-56 w-56 rounded-full bg-violet-400/20" />
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="relative"><div className="mb-3 flex items-center gap-2 text-sm font-medium text-indigo-100"><Sparkles size={17} /> Shared expense group</div><h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{group.name}</h2><p className="mt-3 max-w-xl text-sm leading-6 text-indigo-100">Plan together, track every bill, and keep everyone updated in one place.</p></div>
-            <button type="button" onClick={() => { navigator.clipboard?.writeText(group.code); toast.success("Invite code copied."); }} className="relative flex items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-3 py-2 text-sm font-semibold tracking-widest backdrop-blur transition hover:bg-white/25"><Copy size={16} /> {group.code}</button>
+            <div className="relative flex flex-wrap gap-2">
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(group.code); toast.success("Invite code copied."); }} className="flex items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-3 py-2 text-sm font-semibold tracking-widest backdrop-blur transition hover:bg-white/25"><Copy size={16} /> {group.code}</button>
+              {String(group.owner) === String(user?._id) && (
+                <button type="button" onClick={() => setDeleteOpen(true)}
+                  className="flex items-center gap-2 rounded-lg border border-rose-200/50 bg-rose-500/20 px-3 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-rose-500/40">
+                  <Trash2 size={16} aria-hidden="true" /> Delete group
+                </button>
+              )}
+            </div>
           </div>
           <div className="relative mt-7 flex flex-wrap items-center gap-3 text-sm text-indigo-100"><span className="flex items-center gap-2"><Users size={16} /> {group.members.length} member{group.members.length === 1 ? "" : "s"}</span><span className="text-indigo-300">·</span><span>Invite friends with the code above</span></div>
         </div>
@@ -115,6 +130,9 @@ export default function SharedGroup() {
           </section>
         </div>
         {open && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-4 sm:items-center"><div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"><div className="mb-4 flex items-center justify-between"><div><h3 className="text-lg font-semibold">Split a bill</h3><p className="text-xs text-slate-500">Choose how much each member owes.</p></div><button type="button" onClick={() => setOpen(false)} className="text-slate-500">Close</button></div><form onSubmit={submit} className="space-y-3"><label className="block text-sm font-medium">What was the expense?<input name="description" value={form.description} onChange={update} placeholder="e.g. Dinner" className={field} required /></label><div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium">Full bill<input name="total" type="number" min="0.01" step="0.01" value={form.total} onChange={updateTotal} className={field} required /></label><label className="block text-sm font-medium">Split type<select name="splitMode" value={form.splitMode} onChange={updateSplitMode} className={field}><option value="equal">Split equally</option><option value="custom">Custom shares</option></select></label></div><label className="block text-sm font-medium">Who owes whom?<select name="direction" value={form.direction} onChange={update} className={field}><option value="owed_to_me">They owe me</option><option value="i_owe">I owe them</option></select></label><div className="rounded-lg border border-slate-200 p-3"><div className="mb-2 flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500"><span>Member shares</span><span>{formatMoney(Number(form.total || 0))} total</span></div><div className="space-y-2">{group.members.map((member) => <label key={member._id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{member.name || member.email}{member._id === user?._id ? " (you)" : ""}</span><input type="number" min="0.01" step="0.01" value={form.shares[member._id] || ""} onChange={(event) => updateShare(member._id, event.target.value)} disabled={form.splitMode === "equal"} className={`${field} max-w-32`} /></label>)}</div></div><button type="submit" disabled={saving} className="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white disabled:opacity-60">{saving ? "Saving..." : "Add shared expense"}</button></form></div></div>}
+        <ConfirmModal open={deleteOpen} title="Delete shared expense group?"
+          message={`Delete "${group.name}"? Shared expense records will stay in each creator's personal history, but group members will no longer see them through this group.`}
+          confirmLabel="Delete group" onConfirm={deleteGroup} onClose={() => setDeleteOpen(false)} />
       </>}
     </div>
   );

@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
-import { undoableDelete } from "../utils/undoDelete";
 import { formatMoney } from "../utils/format";
 import { monthLabel } from "../utils/months";
 import { Link, useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
-import { categoryLink, periodLink } from "../utils/ranges";
+import { periodLink } from "../utils/ranges";
 import TrendChart from "../components/TrendChart";
 import SpendingPieChart from "../components/SpendingPieChart";
 import Skeleton from "../components/Skeleton";
@@ -28,12 +27,16 @@ export default function Reports() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [monthlyBreakdownRange, setMonthlyBreakdownRange] = useState(6);
+  const [categoryMonthKey, setCategoryMonthKey] = useState("");
   const { prefs } = usePrefs();
   const navigate = useNavigate();
   const load = () => {
     setError("");
     api.get("/reports", { params: { period } })
-      .then(({ data }) => setData(data))
+      .then(({ data: report }) => {
+        setData(report);
+        setCategoryMonthKey(report.monthly[report.monthly.length - 1]?.key || "");
+      })
       .catch((err) => setError(err.response ? "Could not load the report." : "Can't reach the server. Make sure it's running, then try again."));
   };
   useEffect(load, [period]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -42,7 +45,10 @@ export default function Reports() {
   const months = data ? [...data.monthly].reverse() : [];
   const rows = months.slice(0, monthlyBreakdownRange);
   const currentMonthKey = data?.monthly?.[data.monthly.length - 1]?.key;
-  const spendingCategories = data?.currentMonthCategories || [];
+  const selectedCategoryMonth = categoryMonthKey || currentMonthKey || "";
+  const spendingCategories = data?.categoriesByMonth?.[selectedCategoryMonth]
+    ?? (selectedCategoryMonth === currentMonthKey ? data?.currentMonthCategories : [])
+    ?? [];
   const exportReport = () => {
     if (!data) return;
     const lines = [
@@ -58,11 +64,8 @@ export default function Reports() {
       ...data.categories.map((c) => [c.category, c.total, `${c.percent}%`]),
       [],
       ["Monthly breakdown"],
-      ["Month", "Income", "Expenses", "Savings", "Rate"],
-      ...rows.map((m) => [
-        monthLabel(m.key), m.income, m.expenses, m.savings,
-        m.income > 0 ? `${Math.round((m.savings / m.income) * 100)}%` : "—",
-      ]),
+      ["Month", "Income", "Expenses", "Savings"],
+      ...rows.map((m) => [monthLabel(m.key), m.income, m.expenses, m.savings]),
     ];
     const blob = new Blob([lines.map((line) => line.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -121,84 +124,73 @@ export default function Reports() {
             </section>
 
             <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-5">
-              <h3 className="text-lg font-semibold">Spending by category</h3>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-semibold">Spending by category</h3>
+                <label htmlFor="category-report-month" className="sr-only">Choose month for category spending</label>
+                <select id="category-report-month" value={selectedCategoryMonth}
+                  onChange={(event) => setCategoryMonthKey(event.target.value)}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                  {(data.monthly || []).map((month) => (
+                    <option key={month.key} value={month.key}>{monthLabel(month.key)}</option>
+                  ))}
+                </select>
+              </div>
               <p className="mb-2 text-xs text-slate-500">
-                This month · {currentMonthKey ? monthLabel(currentMonthKey) : ""}
+                {selectedCategoryMonth ? `Category totals for ${monthLabel(selectedCategoryMonth)}.` : "Choose a month to view category totals."}
               </p>
               <SpendingPieChart
                 categories={spendingCategories}
-                label={`Spending by category for ${currentMonthKey ? monthLabel(currentMonthKey) : "this month"}`}
+                label={`Spending by category for ${selectedCategoryMonth ? monthLabel(selectedCategoryMonth) : "the selected month"}`}
               />
             </section>
           </div>
 
-          <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-lg font-semibold">Category Breakdown</h3>
-              <p className="mb-2 text-xs text-slate-500">Select a category to view its transactions.</p>
-              <TableCard>
-                <table className="data-table">
-                  <thead><tr><th>Category</th><th className="num">Amount</th><th className="num">Share</th></tr></thead>
-                  <tbody>
-                    {data.categories.map((c) => (
-                      <tr key={c.category}>
-                        <td className="font-medium">
-                          <Link to={categoryLink(c.category)} className="text-indigo-700 hover:underline"
-                            aria-label={`View ${c.category} transactions`}>
-                            {c.category}
-                          </Link>
-                        </td>
-                        <td className="num">{formatMoney(c.total)}</td>
-                        <td className="num text-slate-500">{c.percent}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {data.categories.length === 0 && <p className="p-6 text-center text-slate-500">No expenses in this range.</p>}
-              </TableCard>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-lg font-semibold">Monthly breakdown</h3>
-                <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5" role="group" aria-label="Monthly breakdown range">
-                  {MONTHLY_BREAKDOWN_RANGES.map((range) => (
-                    <button key={range} type="button" onClick={() => setMonthlyBreakdownRange(range)}
-                      aria-pressed={monthlyBreakdownRange === range}
-                      className={`rounded px-2.5 py-1 text-xs font-medium ${monthlyBreakdownRange === range
-                        ? "bg-indigo-600 text-white"
-                        : "text-slate-600 hover:bg-slate-100"}`}>
-                      {range} months
-                    </button>
-                  ))}
-                </div>
+          <section className="mt-6" aria-labelledby="monthly-breakdown-title">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 id="monthly-breakdown-title" className="text-lg font-semibold">Monthly Breakdown</h3>
+              <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5" role="group" aria-label="Monthly breakdown range">
+                {MONTHLY_BREAKDOWN_RANGES.map((range) => (
+                  <button key={range} type="button" onClick={() => setMonthlyBreakdownRange(range)}
+                    aria-pressed={monthlyBreakdownRange === range}
+                    className={`rounded px-2.5 py-1 text-xs font-medium ${monthlyBreakdownRange === range
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:bg-slate-100"}`}>
+                    {range} months
+                  </button>
+                ))}
               </div>
-              <p className="mb-2 text-xs text-slate-500">Select a month to view the transactions behind the totals.</p>
-              <TableCard>
-                <table className="data-table">
-                  <thead>
-                    <tr><th>Month</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Savings</th><th className="num">Rate</th></tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((m) => (
-                      <tr key={m.key}>
+            </div>
+            <TableCard>
+              <table className="data-table">
+                <thead>
+                  <tr><th>Month</th><th className="num">Income</th><th className="num">Expenses</th><th className="num">Savings</th></tr>
+                </thead>
+                <tbody>
+                  {rows.map((month) => {
+                    return (
+                      <tr key={month.key}>
                         <td className="whitespace-nowrap font-medium">
-                          <Link to={periodLink(m.key, metric)} className="text-indigo-700 hover:underline"
-                            aria-label={`View ${monthLabel(m.key)} transactions`}>
-                            {monthLabel(m.key)}
+                          <Link to={periodLink(month.key, metric)} className="text-indigo-700 hover:underline"
+                            aria-label={`View ${monthLabel(month.key)} transactions`}>
+                            {monthLabel(month.key)}
                           </Link>
                         </td>
-                        <td className="num text-green-600">{formatMoney(m.income)}</td>
-                        <td className="num text-red-600">{formatMoney(m.expenses)}</td>
-                        <td className={`num ${m.savings < 0 ? "text-red-600" : ""}`}>{formatMoney(m.savings)}</td>
-                        <td className="num text-slate-500">{m.income > 0 ? `${Math.round((m.savings / m.income) * 100)}%` : "—"}</td>
+                        <td className="num">
+                          <span className="font-medium tabular-nums text-green-700">{formatMoney(month.income)}</span>
+                        </td>
+                        <td className="num">
+                          <span className="font-medium tabular-nums text-red-700">{formatMoney(month.expenses)}</span>
+                        </td>
+                        <td className="num">
+                          <span className={`font-medium tabular-nums ${month.savings < 0 ? "text-red-700" : ""}`}>{formatMoney(month.savings)}</span>
+                        </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableCard>
-            </div>
-          </div>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableCard>
+          </section>
         </>
       )}
     </div>

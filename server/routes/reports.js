@@ -72,6 +72,9 @@ async function run(userId, period) {
   const index = Object.fromEntries(series.map((s, i) => [s.key, i]));
   const cats = {};
   const currentMonthCats = {};
+  const monthCategoryTotals = period === "monthly"
+    ? Object.fromEntries(buckets.map(({ key }) => [key, {}]))
+    : null;
   const today = startOfToday();
   const currentMonthKey = `${today.getUTCFullYear()}-${pad(today.getUTCMonth() + 1)}`;
 
@@ -88,11 +91,19 @@ async function run(userId, period) {
         const c = part.category?.trim() || "Uncategorized";
         cats[c] = (cats[c] || 0) + part.amount;
         if (isCurrentMonth) currentMonthCats[c] = (currentMonthCats[c] || 0) + part.amount;
+        if (monthCategoryTotals) {
+          const totals = monthCategoryTotals[keyFor("monthly", t.date)];
+          totals[c] = (totals[c] || 0) + part.amount;
+        }
       }
     } else {
       series[i].expenses += t.fee;
       cats["Transfer Fees"] = (cats["Transfer Fees"] || 0) + t.fee;
       if (isCurrentMonth) currentMonthCats["Transfer Fees"] = (currentMonthCats["Transfer Fees"] || 0) + t.fee;
+      if (monthCategoryTotals) {
+        const totals = monthCategoryTotals[keyFor("monthly", t.date)];
+        totals["Transfer Fees"] = (totals["Transfer Fees"] || 0) + t.fee;
+      }
     }
   }
 
@@ -111,11 +122,15 @@ async function run(userId, period) {
       percent: pcts[i],
     }));
   };
+  const categoriesByMonth = monthCategoryTotals
+    ? Object.fromEntries(Object.entries(monthCategoryTotals).map(([key, totals]) => [key, toCategories(totals)]))
+    : {};
 
   return {
     series,
     categories: toCategories(cats),
     currentMonthCategories: toCategories(currentMonthCats),
+    categoriesByMonth,
   };
 }
 
@@ -136,6 +151,7 @@ router.get("/", async (req, res) => {
     totals: { income, expenses, savings: r2(income - expenses) },
     categories: main.categories,
     currentMonthCategories: monthly.currentMonthCategories,
+    categoriesByMonth: monthly.categoriesByMonth,
     monthly: monthly.series,
   });
 });

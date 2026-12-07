@@ -152,10 +152,9 @@ export default function Accounts() {
 
   const list = items || [];
   const visibleList = filter === "all" ? list : list.filter((a) => a.type === filter);
-  const assets = list.filter((a) => !LIABILITIES.includes(a.type)).reduce((s, a) => s + a.currentBalance, 0);
   const liabilities = list.filter((a) => LIABILITIES.includes(a.type)).reduce((s, a) => s + a.currentBalance, 0);
-  const netWorth = assets - liabilities;
-  const availableCash = list.filter((a) => ["Bank Account", "Other"].includes(a.type)).reduce((s, a) => s + a.currentBalance, 0);
+  const bankAccounts = list.filter((a) => a.type === "Bank Account");
+  const availableCash = bankAccounts.reduce((s, a) => s + Math.max(a.currentBalance, 0), 0);
   const savedInGoals = goals.reduce((s, goal) => s + (goal.saved || 0), 0);
   const isLiability = LIABILITIES.includes(form.type);
 
@@ -173,17 +172,21 @@ export default function Accounts() {
 
       {error && <ErrorBar message={error} onRetry={load} />}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Stat label="Total available cash" value={formatMoney(availableCash)} color={availableCash < 0 ? "text-red-700" : "text-green-700"} />
         <Stat label="Total saved in goals" value={formatMoney(savedInGoals)} color="text-green-700" />
         <Stat label="Total owed" value={formatMoney(liabilities)} color="text-red-700" />
-        <Stat label="Net worth" value={formatMoney(netWorth)} color={netWorth < 0 ? "text-red-700" : "text-slate-900"} />
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter accounts">
+      <div className="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filter wallets">
+        <span className="mr-1 text-sm font-medium text-slate-600">Filter:</span>
         {[["all", "All"], ...TYPES.map((type) => [type, type])].map(([value, label]) => (
-          <button key={value} type="button" onClick={() => setFilter(value)}
-            className={`rounded-full border px-3 py-1.5 text-sm ${filter === value ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+          <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value}
+            className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              filter === value
+                ? "border-indigo-600 bg-indigo-600 text-white"
+                : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+            }`}>
             {label}
           </button>
         ))}
@@ -203,13 +206,18 @@ export default function Accounts() {
         if (group.length === 0) return null;
         const [Icon, tone] = VISUAL[type];
         const owed = LIABILITIES.includes(type);
-        const total = group.reduce((s, a) => s + a.currentBalance, 0);
         const balanceLabel = owed ? "Currently owed" : ["Investment", "Asset"].includes(type) ? "Current value" : "Available balance";
+        const groupTotal = group.reduce((total, account) => total + Math.max(account.currentBalance, 0), 0);
         return (
           <section key={type} className="mb-8" aria-labelledby={`g-${type}`}>
-            <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
               <h3 id={`g-${type}`} className="text-base font-semibold text-slate-900">{GROUP_TITLE[type]}</h3>
-              <span className="text-sm text-slate-600">{owed ? "Owed" : "Total"} <b className="text-slate-900">{formatMoney(total)}</b></span>
+              {type === "Bank Account" && (
+                <p className="text-sm text-slate-600">
+                  Total available cash{" "}
+                  <span className="font-semibold tabular-nums text-slate-900">{formatMoney(groupTotal)}</span>
+                </p>
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {group.map((a) => (

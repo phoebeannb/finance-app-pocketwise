@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   LayoutDashboard, Landmark, ArrowLeftRight, Gauge, CalendarClock, Target, BarChart3, Settings,
-  LogOut, Plus, MoreHorizontal, Users, Search, UserCircle, Sun, Moon, ChevronLeft, ChevronRight,
+  LogOut, Plus, MoreHorizontal, Users, Search, Sun, Moon, ChevronLeft, ChevronRight,
+  ChevronDown, ArrowRight, CircleHelp,
 } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
@@ -27,13 +28,14 @@ const UPCOMING = { to: "/bills", label: "Upcoming", icon: CalendarClock, badge: 
 const GOALS = { to: "/goals", label: "Goals", icon: Target };
 const REPORTS = { to: "/reports", label: "Insights", icon: BarChart3 };
 const SETTINGS = { to: "/settings", label: "Settings", icon: Settings };
+const HELP = { to: "/setup", label: "Help & Support", icon: CircleHelp };
 
 const GROUPS = [
-  { title: "Money", links: [OVERVIEW, ACCOUNTS, TRANSACTIONS, DEBTS, UPCOMING] },
-  { title: "Planning", links: [BUDGETS, GOALS] },
-  { title: "Analysis", links: [REPORTS] },
+  { title: "", links: [OVERVIEW, ACCOUNTS, TRANSACTIONS, DEBTS, UPCOMING] },
+  { title: "Planning", links: [BUDGETS, GOALS, REPORTS] },
+  { title: "More", links: [SETTINGS, HELP] },
 ];
-const MORE = [ACCOUNTS, TRANSACTIONS, DEBTS, UPCOMING, GOALS, REPORTS];
+const MORE = [ACCOUNTS, TRANSACTIONS, DEBTS, UPCOMING, GOALS, REPORTS, SETTINGS, HELP];
 
 const daysUntil = (iso) => {
   const d = new Date();
@@ -69,10 +71,10 @@ const badgeColor = (key) => (key === "budgets" ? "bg-red-600" : "bg-amber-600");
 function Brand({ labels }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 p-1 ring-1 ring-white/10">
-        <img src="/wallet_logo.png" alt="" className="h-10 w-10 object-contain" />
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 p-1 ring-1 ring-white/10">
+        <img src="/pocketwise-mark.svg" alt="" className="h-8 w-8 object-contain" />
       </span>
-      {labels && <span className="text-lg font-semibold tracking-tight text-white">PocketWise</span>}
+      {labels && <span className="text-base font-semibold tracking-tight text-white">PocketWise</span>}
     </div>
   );
 }
@@ -85,23 +87,76 @@ function NavItem({ item, labels, badges }) {
         `relative flex items-center rounded-xl text-sm font-medium transition-colors ${labels ? "gap-3 px-3 py-2.5" : "h-11 w-11 justify-center"} ${
           isActive ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-950/25" : "text-slate-300 hover:bg-white/10 hover:text-white"
         }`}>
-      <item.icon className="nav-icon" size={18} aria-hidden="true" />
-      {labels && <span className="flex-1">{item.label}</span>}
-      {count > 0 && (labels ? (
-        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold text-white ${badgeColor(item.badge)}`}>
-          {count}<span className="sr-only"> {badgeText(item.badge, count)}</span>
-        </span>
-      ) : (
-        <span className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ${badgeColor(item.badge)}`}>
-          <span className="sr-only">{badgeText(item.badge, count)}</span>
-        </span>
-      ))}
+      {({ isActive }) => (
+        <>
+          <item.icon className={`nav-icon ${isActive ? "text-white" : "text-indigo-200"}`} size={18} aria-hidden="true" />
+          {labels && <span className="flex-1">{item.label}</span>}
+          {count > 0 && (labels ? (
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold text-white ${badgeColor(item.badge)}`}>
+              {count}<span className="sr-only"> {badgeText(item.badge, count)}</span>
+            </span>
+          ) : (
+            <span className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ${badgeColor(item.badge)}`}>
+              <span className="sr-only">{badgeText(item.badge, count)}</span>
+            </span>
+          ))}
+        </>
+      )}
     </NavLink>
   );
 }
 
+function ProfileFooter({ user, labels, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const initials = (user?.name || "PocketWise")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="relative shrink-0">
+      <button type="button" onClick={() => setOpen((value) => !value)}
+        aria-label="Open profile menu" aria-expanded={open} aria-haspopup="menu"
+        title={labels ? undefined : user?.name || "Profile"}
+        className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-1.5 text-left text-sm text-slate-200 transition-colors hover:bg-white/10 ${labels ? "" : "justify-center px-0"}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-200 text-xs font-bold text-indigo-950">
+          {user?.profilePhoto
+            ? <img src={user.profilePhoto} alt="" className="h-full w-full object-cover" />
+            : initials}
+        </span>
+        {labels && (
+          <>
+            <span className="min-w-0 flex-1 truncate">{user?.name || "Your profile"}</span>
+            <ChevronDown size={16} className="shrink-0 text-indigo-200" aria-hidden="true" />
+          </>
+        )}
+      </button>
+      {open && (
+        <div role="menu" aria-label="Profile menu"
+          className={`absolute z-50 min-w-52 rounded-xl border border-slate-700 bg-slate-800 p-2 shadow-xl shadow-black/30 ${labels ? "bottom-full left-0 right-0 mb-2" : "bottom-0 left-full ml-3"}`}>
+          <div className="border-b border-slate-700 px-3 py-2">
+            <p className="truncate text-sm font-semibold text-white">{user?.name || "Your profile"}</p>
+            {user?.email && <p className="truncate text-xs text-slate-300">{user.email}</p>}
+          </div>
+          <NavLink to="/settings?tab=profile" role="menuitem" onClick={() => setOpen(false)}
+            className="mt-1 flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/10">
+            <Settings size={16} aria-hidden="true" /> Settings
+          </NavLink>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onLogout(); }}
+            className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-rose-300 hover:bg-white/10">
+            <LogOut size={16} aria-hidden="true" /> Log out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The side menu, used full-width on desktop and as an icon rail on tablets
-function SideNav({ labels, onToggle, badges }) {
+function SideNav({ labels, onToggle, badges, user, onLogout }) {
   return (
     <div className="flex h-full flex-col p-3">
       <div className={`mb-6 flex items-center ${labels ? "justify-between px-1" : "flex-col gap-3"}`}>
@@ -118,14 +173,31 @@ function SideNav({ labels, onToggle, badges }) {
       <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto">
         {GROUPS.map((g) => (
           <div key={g.title}>
-            {labels && <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{g.title}</div>}
+            {labels && g.title && <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{g.title}</div>}
             <div className="grid gap-1">
               {g.links.map((l) => <NavItem key={l.to} item={l} labels={labels} badges={badges} />)}
             </div>
           </div>
         ))}
       </nav>
-
+      {labels ? (
+        <Link to="/goals" className="mt-4 mb-3 flex shrink-0 flex-col items-center rounded-2xl bg-gradient-to-br from-violet-700 via-indigo-700 to-violet-800 px-3 py-4 text-center text-white shadow-lg shadow-indigo-950/30">
+          <Target size={23} className="mb-2 text-indigo-100" aria-hidden="true" />
+          <span className="text-sm font-bold">Set a savings goal!</span>
+          <span className="mt-1 text-xs text-indigo-100">Turn your dreams into plans.</span>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800">
+            Create Goal <ArrowRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
+      ) : (
+        <Link to="/goals" title="Create a savings goal" aria-label="Create a savings goal"
+          className="my-3 flex h-11 w-11 shrink-0 items-center justify-center self-center rounded-xl bg-gradient-to-br from-violet-700 to-indigo-700 text-white shadow-md">
+          <Target size={19} aria-hidden="true" />
+        </Link>
+      )}
+      <div className="shrink-0 border-t border-white/10 pt-2">
+        <ProfileFooter user={user} labels={labels} onLogout={onLogout} />
+      </div>
     </div>
   );
 }
@@ -164,8 +236,6 @@ export default function Layout() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const profileRef = useRef(null);
   const [refresh, setRefresh] = useState(0);
   const [params, setParams] = useSearchParams();
   const badges = useBadges(`${location.pathname}-${refresh}`);
@@ -180,7 +250,6 @@ export default function Layout() {
   const openFull = (initial) => { setFullInitial(initial || null); setQuickOpen(false); setFullOpen(true); };
   const requestLogout = () => {
     setMoreOpen(false);
-    setProfileOpen(false);
     setLogoutOpen(true);
   };
   const submitSearch = (e) => {
@@ -198,13 +267,6 @@ export default function Layout() {
   }, [params, setParams]);
 
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
-  useEffect(() => {
-    const closeProfile = (event) => {
-      if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
-    };
-    document.addEventListener("pointerdown", closeProfile);
-    return () => document.removeEventListener("pointerdown", closeProfile);
-  }, []);
 
   return (
     <QuickAddContext.Provider value={ctx}>
@@ -214,16 +276,16 @@ export default function Layout() {
         </a>
         {/* Desktop: full side menu */}
         <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-800 bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 text-white shadow-xl shadow-slate-900/10 lg:block ${desktopWide ? "w-64" : "w-[72px]"}`}>
-          <SideNav labels={desktopWide} onToggle={() => setDesktopWide((value) => !value)} badges={badges} />
+          <SideNav labels={desktopWide} onToggle={() => setDesktopWide((value) => !value)} badges={badges} user={user} onLogout={requestLogout} />
         </aside>
 
         {/* Tablet: icon rail (tap the arrow to show names) */}
         <aside className={`sticky top-0 hidden h-screen shrink-0 border-r border-slate-800 bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 text-white shadow-xl shadow-slate-900/10 sm:block lg:hidden ${wide ? "w-56" : "w-[72px]"}`}>
-          <SideNav labels={wide} onToggle={() => setWide((w) => !w)} badges={badges} />
+          <SideNav labels={wide} onToggle={() => setWide((w) => !w)} badges={badges} user={user} onLogout={requestLogout} />
         </aside>
 
         <main id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1 p-4 pb-28 outline-none sm:p-6 sm:pb-8 lg:p-8">
-          <header className="app-surface -mx-4 -mt-4 mb-6 flex flex-wrap items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-[0_8px_24px_rgb(15_23_42_/_0.04)] backdrop-blur-xl sm:-mx-6 sm:-mt-6 sm:px-6 lg:-mx-8 lg:-mt-8 lg:px-8">
+          <header className="app-surface relative z-50 -mx-4 -mt-4 mb-6 flex flex-wrap items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-[0_8px_24px_rgb(15_23_42_/_0.04)] backdrop-blur-xl sm:-mx-6 sm:-mt-6 sm:px-6 lg:-mx-8 lg:-mt-8 lg:px-8">
             <form onSubmit={submitSearch} className="relative min-w-[min(100%,18rem)] flex-1 sm:max-w-xl">
               <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
               <input
@@ -236,37 +298,13 @@ export default function Layout() {
               />
               <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">Ctrl K</kbd>
             </form>
-            <div className="relative ml-auto flex items-center gap-2" ref={profileRef}>
+            <div className="relative ml-auto flex items-center gap-2">
               <button type="button" onClick={() => save({ theme: prefs.theme === "dark" ? "light" : "dark" })}
                 aria-label={`Switch to ${prefs.theme === "dark" ? "light" : "dark"} mode`} title="Toggle light/dark mode"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900">
                 {prefs.theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
               </button>
               <NotificationCenter compact />
-              <button type="button" onClick={() => setProfileOpen((open) => !open)} aria-label="Open profile menu"
-                aria-expanded={profileOpen} aria-haspopup="menu" title="Profile"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 hover:bg-indigo-200">
-                {user?.profilePhoto
-                  ? <img src={user.profilePhoto} alt="" className="h-10 w-10 rounded-full object-cover" />
-                  : <UserCircle size={23} aria-hidden="true" />}
-              </button>
-              {profileOpen && (
-                <div role="menu" aria-label="Profile menu"
-                  className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-                  <div className="border-b border-slate-100 px-3 py-2">
-                    <p className="truncate text-sm font-semibold text-slate-900">{user?.name || "Your profile"}</p>
-                    <p className="break-all text-xs text-slate-500">{user?.email || "No email available"}</p>
-                  </div>
-                  <NavLink to="/settings?tab=profile" role="menuitem" onClick={() => setProfileOpen(false)}
-                    className="mt-1 flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    <Settings size={17} aria-hidden="true" /> Settings
-                  </NavLink>
-                  <button type="button" role="menuitem" onClick={requestLogout}
-                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50">
-                    <LogOut size={17} aria-hidden="true" /> Log out
-                  </button>
-                </div>
-              )}
             </div>
           </header>
           {/* Changing the key reloads the page you're on, so new data shows up after saving */}

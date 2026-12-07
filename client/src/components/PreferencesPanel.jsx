@@ -103,7 +103,7 @@ export default function PreferencesPanel() {
 
       <div className="mt-8" />
       <Block title="Reports">
-        <Row label="Monthly breakdown" hint="Choose how many months to show by default.">
+        <Row label="Monthly Breakdown" hint="Choose how many months to show by default.">
           <select value={form.reportRange} onChange={(e) => setForm({ ...form, reportRange: Number(e.target.value) })} className={inputClass}>
             <option value={6}>6 months</option>
             <option value={12}>12 months</option>

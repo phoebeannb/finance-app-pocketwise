@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Plus, Pencil, Trash2, Copy, PiggyBank, Search, SlidersHorizontal, Upload, Download, X, ChevronLeft, ChevronRight, Paperclip, ReceiptText,
+  Plus, Pencil, Trash2, Copy, PiggyBank, Search, Upload, Download, X, ChevronLeft, ChevronRight, Paperclip, ReceiptText,
 } from "lucide-react";
 import api from "../api/axios";
 import { useQuickAdd } from "../context/QuickAddContext";
@@ -12,22 +12,19 @@ import { txAccount, txNote, hasNote, txSign, txColor } from "../utils/txTable";
 import { moodOf } from "../utils/moods";
 import { undoableDelete } from "../utils/undoDelete";
 import { toast } from "../utils/toast";
-import useCategories from "../hooks/useCategories";
 import TransactionModal from "../components/TransactionModal";
 import ImportModal from "../components/ImportModal";
 import UnderlineTabs from "../components/UnderlineTabs";
 import { CategoryBadge } from "../components/CategoryLabel";
 import Modal from "../components/Modal";
 import Skeleton from "../components/Skeleton";
-import { IconButton, Empty, ErrorBar, card } from "../components/ui";
+import { IconButton, Empty, ErrorBar } from "../components/ui";
 
 const PAGE_SIZE = 20;
 const TYPES = ["income", "expense", "transfer"];
 const TYPE_TABS = [["all", "All"], ["income", "Income"], ["expense", "Expense"], ["transfer", "Transfer"]];
 const emptyFilters = { q: "", type: "all", category: "", account: "", from: "", to: "", min: "", max: "" };
 
-const field =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function useDebounced(value, ms = 300) {
@@ -64,7 +61,6 @@ export default function Transactions() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [accounts, setAccounts] = useState([]);
-  const [showFilters, setShowFilters] = useState(false);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(new Set());
   const [receipt, setReceipt] = useState(null);
@@ -76,9 +72,6 @@ export default function Transactions() {
   const [focusReceipt, setFocusReceipt] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
-
-  const { expense, income } = useCategories();
-  const allCats = useMemo(() => [...new Set([...expense, ...income])].sort((a, b) => a.localeCompare(b)), [expense, income]);
 
   const dq = useDebounced(filters.q);
   const dmin = useDebounced(filters.min);
@@ -134,18 +127,14 @@ export default function Transactions() {
     return [...m.entries()];
   }, [data]);
 
-  const activeCount = [filters.category, filters.account, filters.from, filters.to, filters.min, filters.max].filter(Boolean).length;
-  const hasAnyFilter = activeCount > 0 || filters.q || filters.type !== "all" || unsorted;
+  const hasAnyFilter = filters.category || filters.account || filters.from || filters.to || filters.min || filters.max
+    || filters.q || filters.type !== "all" || unsorted;
   const start = data ? (data.page - 1) * data.pageSize + 1 : 0;
   const end = data ? start + data.items.length - 1 : 0;
 
   // What is the list showing right now? Each chip can be removed.
   const accountName = accounts.find((a) => a._id === filters.account)?.name;
   const day = (ymd) => fmtDate(`${ymd}T00:00:00.000Z`);
-  const periodLabel = filters.from || filters.to
-    ? `${filters.from ? day(filters.from) : "Start"} to ${filters.to ? day(filters.to) : "Today"}`
-    : "All transactions";
-  const cardsPeriodLabel = periodLabel;
   const chips = [
     unsorted && { key: "inbox", label: "No category yet", clear: () => { setUnsorted(false); setPage(1); } },
     filters.type !== "all" && { key: "type", label: cap(filters.type), clear: () => update({ type: "all" }) },
@@ -261,20 +250,6 @@ export default function Transactions() {
 
       {error && <ErrorBar message={error} onRetry={load} />}
 
-      {data && data.total > 0 && (
-        <details className="group mb-3 text-sm" aria-label="Transaction summary">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-md py-1 text-slate-600 hover:text-slate-900">
-            <span>Period totals <span className="text-slate-500">· {cardsPeriodLabel}</span></span>
-            <ChevronRight size={14} aria-hidden="true" className="transition-transform group-open:rotate-90" />
-          </summary>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 px-1 pt-2 text-slate-700">
-            <span>Income <b className="tabular-nums text-green-700">{formatMoney(data.totals.income)}</b></span>
-            <span>Expenses <b className="tabular-nums text-slate-900">{formatMoney(data.totals.expenses)}</b></span>
-            <span>Net <b className={`tabular-nums ${data.totals.income - data.totals.expenses < 0 ? "text-amber-700" : "text-green-700"}`}>{formatMoney(data.totals.income - data.totals.expenses)}</b></span>
-          </div>
-        </details>
-      )}
-
       <div className="mb-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -287,10 +262,6 @@ export default function Transactions() {
             </button>
           )}
         </div>
-        <button onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}
-          className={`flex w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium sm:w-auto ${showFilters || activeCount ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
-          <SlidersHorizontal size={16} aria-hidden="true" /> Filters {activeCount > 0 && `(${activeCount})`}
-        </button>
       </div>
 
       <div className="mb-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -301,43 +272,6 @@ export default function Transactions() {
           <button type="button" onClick={() => { setSelectMode((v) => !v); setSelected(new Set()); }} className={`rounded-md border px-2 py-1 text-xs font-medium ${selectMode ? "border-indigo-500 bg-indigo-50 text-indigo-800" : "border-slate-300 bg-white text-slate-600"}`}>Select</button>
         </div>
       </div>
-
-      {showFilters && (
-        <div className={`${card} mb-4 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3`}>
-          <div>
-            <label htmlFor="f-cat" className="mb-1 block text-xs font-medium text-slate-600">Category</label>
-            <select id="f-cat" value={filters.category} onChange={(e) => update({ category: e.target.value })} className={field}>
-              <option value="">All categories</option>
-              {allCats.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-acc" className="mb-1 block text-xs font-medium text-slate-600">Account</label>
-            <select id="f-acc" value={filters.account} onChange={(e) => update({ account: e.target.value })} className={field}>
-              <option value="">All accounts</option>
-              {accounts.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label htmlFor="f-min" className="mb-1 block text-xs font-medium text-slate-600">Min amount</label>
-              <input id="f-min" type="number" min="0" step="0.01" value={filters.min} onChange={(e) => update({ min: e.target.value })} placeholder="0" className={field} />
-            </div>
-            <div>
-              <label htmlFor="f-max" className="mb-1 block text-xs font-medium text-slate-600">Max amount</label>
-              <input id="f-max" type="number" min="0" step="0.01" value={filters.max} onChange={(e) => update({ max: e.target.value })} placeholder="Any" className={field} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="f-from" className="mb-1 block text-xs font-medium text-slate-600">From date</label>
-            <input id="f-from" type="date" value={filters.from} onChange={(e) => update({ from: e.target.value })} className={field} />
-          </div>
-          <div>
-            <label htmlFor="f-to" className="mb-1 block text-xs font-medium text-slate-600">To date</label>
-            <input id="f-to" type="date" value={filters.to} onChange={(e) => update({ to: e.target.value })} className={field} />
-          </div>
-        </div>
-      )}
 
       {chips.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
@@ -406,11 +340,9 @@ export default function Transactions() {
               <h3 className="text-sm font-semibold text-slate-900">
                 {rel === full ? full : <>{rel} <span className="font-normal text-slate-600">· {full}</span></>}
               </h3>
-              {totals && (totals.expenses > 0 || totals.income > 0) && (
+              {totals?.expenses > 0 && (
                 <span className="text-sm text-slate-600">
-                  {totals.expenses > 0 && <>Spent <b className="text-slate-900 tabular-nums">{formatMoney(totals.expenses)}</b></>}
-                  {totals.expenses > 0 && totals.income > 0 && " · "}
-                  {totals.income > 0 && <>Earned <b className="text-green-700">{formatMoney(totals.income)}</b></>}
+                  Spent <b className="text-slate-900 tabular-nums">{formatMoney(totals.expenses)}</b>
                 </span>
               )}
             </div>

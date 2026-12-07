@@ -354,6 +354,10 @@ router.get("/summary", async (req, res) => {
     { $match: { ...match, type: "transfer", goal: { $ne: null } } },
     { $group: { _id: { $cond: [{ $ne: ["$account", null] }, "in", "out"] }, total: { $sum: "$amount" } } },
   ]);
+  const goalSavings = await Goal.aggregate([
+    { $match: { user: match.user } },
+    { $group: { _id: null, total: { $sum: "$saved" } } },
+  ]);
 
   const feeTotal = fees[0]?.total || 0;
   if (feeTotal > 0) byCategory.push({ _id: "Transfer Fees", total: r2(feeTotal) });
@@ -361,7 +365,7 @@ router.get("/summary", async (req, res) => {
   const income = byType.find((t) => t._id === "income")?.total || 0;
   const expenses = r2((byType.find((t) => t._id === "expense")?.total || 0) + feeTotal);
   const saved = r2((goalMoves.find((g) => g._id === "in")?.total || 0) - (goalMoves.find((g) => g._id === "out")?.total || 0));
-  res.json({ income, expenses, balance: r2(income - expenses), saved, byCategory });
+  res.json({ income, expenses, balance: r2(income - expenses), saved, goalSavings: r2(goalSavings[0]?.total || 0), byCategory });
 });
 
 router.post("/bulk-delete", async (req, res) => {

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import api from "../api/axios";
 import { formatMoney } from "../utils/format";
 import { toast } from "../utils/toast";
@@ -10,7 +9,7 @@ import Modal from "../components/Modal";
 import ConfirmModal from "../components/ConfirmModal";
 import CategoryModal from "../components/CategoryModal";
 import Skeleton from "../components/Skeleton";
-import { IconButton, Stat, TableCard, Progress, ErrorBar, card } from "../components/ui";
+import { IconButton, Stat, TableCard, Progress, ErrorBar } from "../components/ui";
 
 const field =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -21,9 +20,6 @@ export default function Budgets() {
   const [budgets, setBudgets] = useState(null);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
-  const [suggestionData, setSuggestionData] = useState(null);
-  const [suggestionError, setSuggestionError] = useState("");
-  const [suggestionsLoading, setSuggestionsLoading] = useState(true);
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -49,59 +45,6 @@ export default function Budgets() {
   }, [month, period]);
   useEffect(() => { load(); }, [load]);
 
-  const loadSuggestions = useCallback(async (isActive = () => true) => {
-    try {
-      const months = [1, 2, 3].map((offset) => shiftMonth(monthNow(), -offset));
-      const [recurringResponse, ...responses] = await Promise.all([
-        api.get("/recurring"),
-        ...months.map((value) => api.get("/transactions/summary", { params: { month: value } })),
-        api.get("/budgets", { params: { month: monthNow(), period: "monthly" } }),
-      ]);
-      const monthlyBudgets = responses.pop().data;
-      const monthlyIncome = recurringResponse.data
-        .filter((item) => item.active && item.type === "income")
-        .reduce((total, item) => total + (
-          item.cadence === "weekly" ? item.amount * 52 / 12
-            : item.cadence === "yearly" ? item.amount / 12
-              : item.amount
-        ), 0);
-      const categoryTotals = new Map();
-      for (const response of responses) {
-        for (const category of response.data.byCategory || []) {
-          const name = String(category._id || "").trim();
-          if (name) categoryTotals.set(name, (categoryTotals.get(name) || 0) + category.total);
-        }
-      }
-
-      const averageSpend = [...categoryTotals.values()].reduce((total, amount) => total + amount, 0) / months.length;
-      const scale = monthlyIncome > 0 && averageSpend > monthlyIncome ? monthlyIncome / averageSpend : 1;
-      const recommendations = [...categoryTotals.entries()]
-        .map(([category, total]) => {
-          const average = total / months.length;
-          const current = monthlyBudgets.find((budget) => budget.category.toLowerCase() === category.toLowerCase());
-          return {
-            category,
-            average,
-            limit: Math.round(average * scale * 100) / 100,
-            current,
-          };
-        })
-        .filter((item) => item.limit >= 1)
-        .sort((a, b) => b.limit - a.limit);
-
-      if (isActive()) setSuggestionData({ monthlyIncome, averageSpend, recommendations, monthlyBudgets });
-    } catch (err) {
-      if (isActive()) setSuggestionError(err.response ? "Could not create budget suggestions." : "Can't reach the server. Make sure it's running, then try again.");
-    } finally {
-      if (isActive()) setSuggestionsLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    let active = true;
-    loadSuggestions(() => active);
-    return () => { active = false; };
-  }, [loadSuggestions]);
-
   const isCurrent = month === monthNow();
 
   const totals = useMemo(() => {
@@ -119,24 +62,6 @@ export default function Budgets() {
 
   const openAdd = (category = "") => { reload(); setEditing(null); setForm({ category, limit: "", rollover: false }); setFormError(""); setOpen(true); };
   const openEdit = (b) => { setEditing(b); setPeriod(b.period || "monthly"); setForm({ category: b.category, limit: b.limit, rollover: b.rollover === true }); setFormError(""); setOpen(true); };
-  const applySuggestion = (suggestion) => {
-    if (suggestion.current) {
-      openEdit(suggestion.current);
-      return;
-    }
-    reload();
-    setPeriod("monthly");
-    setEditing(null);
-    setForm({ category: suggestion.category, limit: String(suggestion.limit), rollover: false });
-    setFormError("");
-    setOpen(true);
-  };
-  const retrySuggestions = () => {
-    setSuggestionsLoading(true);
-    setSuggestionError("");
-    loadSuggestions();
-  };
-
   const available = expense.filter((c) => !(budgets || []).some((b) => b.category.toLowerCase() === c.toLowerCase()));
   const options = form.category && !available.includes(form.category) ? [form.category, ...available] : available;
 
@@ -154,23 +79,10 @@ export default function Budgets() {
     if (!Number.isFinite(payload.limit) || payload.limit <= 0) return setFormError("Enter a monthly limit greater than zero.");
     setSaving(true);
     try {
-      const { data: savedBudget } = editing
-        ? await api.put(`/budgets/${editing._id}`, payload)
-        : await api.post("/budgets", payload);
+      if (editing) await api.put(`/budgets/${editing._id}`, payload);
+      else await api.post("/budgets", payload);
       setOpen(false);
       toast.success(editing ? "Budget updated." : "Budget created.");
-      setSuggestionData((current) => current && ({
-        ...current,
-        monthlyBudgets: [
-          ...current.monthlyBudgets.filter((budget) => budget._id !== savedBudget._id),
-          savedBudget,
-        ],
-        recommendations: current.recommendations.map((item) => (
-          item.category.toLowerCase() === savedBudget.category.toLowerCase()
-            ? { ...item, current: savedBudget }
-            : item
-        )),
-      }));
       load();
     } catch (err) {
       setFormError(err.response?.data?.message || "Something went wrong");
@@ -203,66 +115,6 @@ export default function Budgets() {
       </div>
 
       {error && <ErrorBar message={error} onRetry={load} />}
-      {suggestionError && <ErrorBar message={suggestionError} onRetry={retrySuggestions} />}
-      {suggestionsLoading && !suggestionData && !suggestionError && (
-        <p className="mb-4 text-sm text-slate-600" role="status">Preparing suggestions from your income and recent spending…</p>
-      )}
-      {suggestionData && (
-        <section className={`${card} mb-6 p-4 sm:p-5`} aria-labelledby="budget-suggestions-title">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
-                <Sparkles size={20} aria-hidden="true" />
-              </span>
-              <div>
-                <h3 id="budget-suggestions-title" className="font-semibold text-slate-900">Suggested monthly budgets</h3>
-                <p className="mt-1 text-sm text-slate-600">From regular income and your last 3 full months of spending.</p>
-              </div>
-            </div>
-            {suggestionData.monthlyIncome > 0 && (
-              <p className="text-sm text-slate-700">
-                Monthly income <b className="tabular-nums text-green-700">{formatMoney(suggestionData.monthlyIncome)}</b>
-              </p>
-            )}
-          </div>
-
-          {suggestionData.monthlyIncome <= 0 ? (
-            <p className="mt-4 text-sm text-slate-600">
-              Add recurring income in{" "}
-              <Link to="/bills" className="font-medium text-indigo-700 hover:underline">Upcoming</Link>
-              {" "}for suggestions.
-            </p>
-          ) : suggestionData.recommendations.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-600">Add categorized expenses to get suggestions.</p>
-          ) : (
-            <>
-              <p className="mt-4 text-sm text-slate-600">
-                Average spend: {formatMoney(suggestionData.averageSpend)} / month.
-                {suggestionData.averageSpend > suggestionData.monthlyIncome
-                  ? " Limits are scaled to your income."
-                  : " Adjust limits to fit your plans."}
-              </p>
-              <ul className="mt-3 divide-y divide-slate-100 border-y border-slate-100">
-                {suggestionData.recommendations.map((item) => (
-                  <li key={item.category} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900">{item.category}</p>
-                      <p className="text-xs text-slate-600">3-month average: {formatMoney(item.average)}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <p className="text-right text-sm font-semibold tabular-nums text-slate-900">{formatMoney(item.limit)}<span className="ml-1 font-normal text-slate-500">/ month</span></p>
-                      <button type="button" onClick={() => applySuggestion(item)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        {item.current ? "Update budget" : "Set budget"}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
       {!budgets && !error && <div className="grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>}
 
       {budgets && (

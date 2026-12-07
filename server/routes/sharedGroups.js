@@ -2,6 +2,7 @@ import crypto from "crypto";
 import express from "express";
 import mongoose from "mongoose";
 import auth from "../middleware/auth.js";
+import Debt from "../models/Debt.js";
 import SharedGroup from "../models/SharedGroup.js";
 
 const router = express.Router();
@@ -40,6 +41,16 @@ router.get("/:id", async (req, res) => {
   const group = await SharedGroup.findOne({ _id: req.params.id, members: req.userId }).populate("members", "name email").lean();
   if (!group) return res.status(404).json({ message: "Group not found." });
   res.json(group);
+});
+
+router.delete("/:id", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Group not found." });
+  const group = await SharedGroup.findOne({ _id: req.params.id, owner: req.userId });
+  if (!group) return res.status(404).json({ message: "Group not found." });
+
+  await Debt.updateMany({ group: group._id }, { $set: { group: null } });
+  await group.deleteOne();
+  res.json({ message: "Group deleted. Shared expenses remain in each creator's personal history." });
 });
 
 export default router;

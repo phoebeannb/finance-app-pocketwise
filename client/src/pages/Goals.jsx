@@ -7,7 +7,7 @@ import Modal from "../components/Modal";
 import ConfirmModal from "../components/ConfirmModal";
 import Ring from "../components/Ring";
 import Skeleton from "../components/Skeleton";
-import { IconButton, Stat, Empty, ErrorBar, card } from "../components/ui";
+import { IconButton, Stat, Empty, ErrorBar, TableCard, card } from "../components/ui";
 import AccountPicker from "../components/AccountPicker";
 
 const field =
@@ -174,11 +174,11 @@ export default function Goals() {
                   <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${g.autoPercent > 0 ? "bg-slate-50 text-slate-700" : "bg-amber-50 text-amber-900"}`}>
                     {g.autoPercent > 0
                       ? `${percentText(g.autoPercent)} of every income goes here automatically.`
-                      : "Auto-save is off. You can add money to this goal when recording income."}
+                      : "Auto-save is off"}
                   </p>
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                    <button type="button" onClick={() => openFunding(g)} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Save money</button>
+                    <button type="button" onClick={() => openFunding(g)} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add Savings</button>
                     <div className="flex">
                       <IconButton icon={Pencil} label="Edit" onClick={() => openEdit(g)} />
                       <IconButton icon={Trash2} label="Delete" danger onClick={() => setDeleting(g)} />
@@ -193,19 +193,25 @@ export default function Goals() {
             <h3 id="goal-activity" className="mb-2 px-1 text-base font-semibold">Recent savings activity</h3>
             {activity?.length === 0 ? (
               <p className="px-1 text-slate-600">Nothing yet. Savings appear here when you add income and choose a goal, or when automatic saving runs.</p>
-            ) : (
-              <ul className={`${card} divide-y divide-slate-100`}>
-                {(activity || []).map((t) => (
-                  <li key={t._id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{t.description || "Savings"}</div>
-                      <div className="text-xs text-slate-600">{relativeDay(t.date)} · {(t.account || t.toAccount)?.name || "No account"}</div>
-                    </div>
-                    <div className={`font-semibold ${t.account ? "text-green-700" : "text-red-700"}`}>{t.account ? "+" : "-"}{formatMoney(t.amount)}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            ) : activity?.length > 0 && <TableCard>
+              <table className="data-table">
+                <thead>
+                  <tr><th>Activity</th><th>Date</th><th>Account</th><th className="num">Amount</th></tr>
+                </thead>
+                <tbody>
+                  {activity.map((t) => (
+                    <tr key={t._id}>
+                      <td className="font-medium">{t.description || "Savings"}</td>
+                      <td>{relativeDay(t.date)}</td>
+                      <td>{(t.account || t.toAccount)?.name || "No account"}</td>
+                      <td className={`num font-semibold ${t.account ? "text-green-700" : "text-red-700"}`}>
+                        {t.account ? "+" : "-"}{formatMoney(t.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableCard>}
           </section>
         </>
       )}

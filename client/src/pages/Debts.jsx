@@ -6,7 +6,7 @@ import { formatMoney } from "../utils/format";
 import { toast } from "../utils/toast";
 import { undoableDelete } from "../utils/undoDelete";
 import Modal from "../components/Modal";
-import { ErrorBar, Empty, card } from "../components/ui";
+import { ErrorBar, Empty, TableCard, card } from "../components/ui";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const today = () => new Date().toISOString().slice(0, 10);
@@ -151,24 +151,54 @@ export default function Debts() {
             <div className={`${card} p-4`}><div className="text-sm text-slate-600">I owe others</div><div className="mt-1 text-2xl font-semibold text-red-700">{formatMoney(iOwe)}</div><div className="text-xs text-slate-600">{openItems.filter((i) => i.direction === "i_owe").length} open records</div></div>
           </div>
           {!items.length && <Empty icon={Users} title="No records yet" action={<button onClick={() => openAdd("shared")} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white">Split your first bill</button>}></Empty>}
-          <div className="space-y-3">
-            {items.map((item) => (
-              <article key={item._id} className={`${card} flex flex-wrap items-center gap-4 p-4`}>
-                <span className={`flex h-10 w-10 items-center justify-center rounded-full ${item.direction === "owed_to_me" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                  {item.direction === "owed_to_me" ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold">{item.person} <span className="font-normal text-slate-500">· {item.description}</span></div>
-                  <div className="text-sm text-slate-600">{item.kind === "shared" ? `Shared bill · Total ${formatMoney(item.total)}` : "Personal utang"}{item.group?.name ? ` · Group: ${item.group.name}` : ""} · {dateLabel(item.dueDate)}</div>
-                </div>
-                <div className={`text-lg font-semibold ${item.status === "settled" ? "text-slate-500 line-through" : item.direction === "owed_to_me" ? "text-green-700" : "text-red-700"}`}>{formatMoney(item.amountOwed)}</div>
-                {item.status === "open" && <button type="button" onClick={() => { setPaymentFor(item); setPayment({ amount: "", note: "" }); }} className="flex items-center gap-1 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50"><History size={15} /> Record payment</button>}
-                {item.status === "open" && <button type="button" onClick={() => settle(item)} className="flex items-center gap-1 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50"><Check size={15} /> Settle all</button>}
-                <button type="button" onClick={() => remove(item)} aria-label={`Delete ${item.description}`} className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>
-                {!!item.payments?.length && <div className="w-full border-t border-slate-100 pt-2 text-xs text-slate-600">Payments: {item.payments.map((p) => `${formatMoney(p.amount)}${p.note ? ` (${p.note})` : ""}`).join(" · ")}</div>}
-              </article>
-            ))}
-          </div>
+          {items.length > 0 && <TableCard>
+            <table className="data-table">
+              <thead>
+                <tr><th>Record</th><th>Details</th><th className="num">Remaining</th><th>Status</th><th className="actions" /></tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item._id}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${item.direction === "owed_to_me" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                          {item.direction === "owed_to_me" ? <ArrowDownLeft size={18} aria-hidden="true" /> : <ArrowUpRight size={18} aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-semibold">{item.person}</span>
+                          <span className="font-normal text-slate-500"> · {item.description}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="text-sm text-slate-600">
+                        {item.kind === "shared" ? `Shared bill · Total ${formatMoney(item.total)}` : "Personal utang"}
+                        {item.group?.name ? ` · Group: ${item.group.name}` : ""} · {dateLabel(item.dueDate)}
+                      </div>
+                      {!!item.payments?.length && (
+                        <div className="mt-1 text-xs text-slate-500">
+                          Payments: {item.payments.map((p) => `${formatMoney(p.amount)}${p.note ? ` (${p.note})` : ""}`).join(" · ")}
+                        </div>
+                      )}
+                    </td>
+                    <td className={`num font-semibold ${item.status === "settled" ? "text-slate-500 line-through" : item.direction === "owed_to_me" ? "text-green-700" : "text-red-700"}`}>
+                      {formatMoney(item.amountOwed)}
+                    </td>
+                    <td>
+                      <span className={`rounded px-2 py-0.5 text-xs font-medium ${item.status === "open" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-500"}`}>
+                        {item.status === "open" ? "Open" : "Settled"}
+                      </span>
+                    </td>
+                    <td className="actions">
+                      {item.status === "open" && <button type="button" onClick={() => { setPaymentFor(item); setPayment({ amount: "", note: "" }); }} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50"><History size={15} aria-hidden="true" /> Record payment</button>}
+                      {item.status === "open" && <button type="button" onClick={() => settle(item)} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50"><Check size={15} aria-hidden="true" /> Settle all</button>}
+                      <button type="button" onClick={() => remove(item)} aria-label={`Delete ${item.description}`} title="Delete record" className="rounded-md p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} aria-hidden="true" /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableCard>}
         </>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title={form.kind === "shared" ? "Split a bill" : "Add utang"}>
